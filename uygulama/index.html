@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://unpkg.com 'sha256-FapfChd2PWkJ/GQLtv4Jo77KlFkM5+0LLexCkxPNa2g=' 'sha256-TgRF37a7/99Ex1mTRnEBosvSuOp10HcXkjhysffpkSw='; style-src 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com https://unpkg.com; img-src data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org; connect-src 'none'; worker-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://unpkg.com 'sha256-jxY6GQrVSaUloKs4hhByTNxELysv1UUQhneMJJPTZa4=' 'sha256-lxl/lVgKv0gtzYg7Olx4c8kDk6Uyid9/6w4drbvBq80='; style-src 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com https://unpkg.com; img-src data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org; connect-src 'none'; worker-src blob:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Nöbetçi Rota Planlayıcı</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -397,7 +397,6 @@ details.method li { margin: 5px 0; }
 .pin-home span { font: 700 11px/1 var(--font-num); }
 .pin-st { display: inline-flex; align-items: center; gap: 3px; height: 30px; padding: 0 7px 0 5px; border-radius: 8px; background: #1d1604; color: #f2c14e; border: 2px solid #f2c14e; font: 700 12px/1 var(--font-num); box-shadow: 0 2px 6px rgba(0,0,0,.45); white-space: nowrap; }
 .pin-st i { font-size: 17px; }
-.pin-rep { width: 30px; height: 30px; border-radius: 50%; display: grid; place-items: center; background: #f4f6f4; color: #1b1b1b; border: 2px solid #1b1b1b; font-size: 17px; box-shadow: 0 2px 6px rgba(0,0,0,.45); }
 .cfgwrap { overflow-x: auto; border: 1px solid var(--line); border-radius: var(--r-panel); }
 .cfgt { width: 100%; border-collapse: collapse; font-size: 12.5px; }
 .cfgt th { text-align: left; color: var(--muted); font-weight: 600; padding: 7px 8px; border-bottom: 1px solid var(--line); white-space: nowrap; }
@@ -555,10 +554,8 @@ details.method li { margin: 5px 0; }
         <p class="lead" id="modeHelp" style="margin-top:8px"></p>
         <div id="secBox">
           <h2>Güvenlik hedefi</h2>
-          <p class="lead">Güvenlik her zaman önce gelir: önce kesintisiz devriye, sonra hazır yedek, en son enerji ve süre tasarrufu karşılaştırılır. Şarj ve kalkış istasyonları ile tamir istasyonunun yeri ve sayısı otomatik hesaplanır.</p>
+          <p class="lead">Güvenlik her zaman önce gelir: önce kesintisiz devriye, sonra hazır yedek, en son enerji ve süre tasarrufu karşılaştırılır. Şarj ve kalkış istasyonlarının yeri ve sayısı otomatik hesaplanır.</p>
           <div class="fields" id="secFields"></div>
-          <h2>Arıza ve tamir</h2>
-          <div class="fields" id="secFailFields"></div>
           <h2>Benzetim</h2>
           <div class="fields" id="secSimFields"></div>
           <h2>Dış drone tehdidi</h2>
@@ -1290,10 +1287,9 @@ const Engine = (() => {
     }) };
   }
 
-  /* ---------- Çevre devriyesi: dağılım kontrollü benzetim ----------
-     Görevdeki dronelar aynı yönde döner; her drone önündeki aralığa göre hızını ayarlar (aralık büyükse hızlanır,
-     küçükse yavaşlar), böylece görevdeki drone sayısı ne olursa olsun çevreye eşit aralıkla yayılırlar.
-     Yeni kalkan drone en büyük boşluğun ortasına katılır. spread=false eski davranışı (kendi hızı, en yakın noktadan
+  /* ---------- Çevre devriyesi: eşit aralıklı benzetim ----------
+     Görevdeki dronelar aynı yönde ve ortak sabit hızla (filonun en yavaşının seyir hızı) döner; böylece aralarındaki
+     mesafe korunur. Yeni kalkan drone en büyük boşluğun ortasına katılır. spread=false eski davranışı (kendi hızı, en yakın noktadan
      katılım, kademeli kalkış) karşılaştırma için benzetir. */
   function ringOf(poly, inset) {
     const ring = offsetInward(poly, inset);
@@ -1322,11 +1318,10 @@ const Engine = (() => {
       let inv = 0;
       for (let a = 0; a < 8; a++) { const ang = a * Math.PI / 4, vg = groundSpeed([Math.sin(ang), Math.cos(ang)], c.wind, c.va); inv += 1 / (vg > 0.5 ? vg : 0.5); }
       const tClimb = c.alt / d.climb, tDesc = c.alt / d.descent;
-      const vLow = d.type === 'fixed' ? d.vStall * 1.1 : 1;
       return { q, c, d, home: c.home, vgT: 8 / inv, pT: power(d, c.va, c.rho), tClimb, tDesc,
         eClimb: (c.pHover + d.mass * G * d.climb / (d.eta / 100)) * tClimb / 3600, eDesc: 0.85 * c.pHover * tDesc / 3600,
         usable: c.usable, full: c.full, eMargin: 0.03 * c.usable, nb: d.source === 'fuel' ? 1 : Math.max(1, Math.round(d.batteries)), chargeSec: d.chargeMin * 60, fuel: d.source === 'fuel',
-        vMin: Math.max(vLow, 0.6 * vRef), vMax: Math.max(Math.max(vLow, 0.6 * vRef), Math.min(d.vMax, 1.35 * vRef)), vOwn: Math.min(c.va, c.vgCap, d.vMax),
+        vOwn: Math.min(c.va, c.vgCap, d.vMax),
         r: Math.max(c.fpW, c.fpL) / 2 * 0.9,
         st: 'ready', s: 0, v: 0, pos: c.home.slice(), z: 0, used: 0, budget: c.usable, readyAt: 0, launchAt: 0, from: null, to: null, t0: 0, t1: 0, rate: 0, target: 0,
         spare: new Array(Math.max(0, (d.source === 'fuel' ? 1 : Math.round(d.batteries)) - 1)).fill(0), traveled: 0,
@@ -1411,15 +1406,9 @@ const Engine = (() => {
           if (t >= x.t1) { x.st = 'on'; x.s = x.target; x.v = spread ? vRef : x.vOwn; x.z = x.c.alt; }
         } else if (x.st === 'back') { moveLin(); if (t >= x.t1) land(x); }
       }
-      // dağılım kontrolü: önündeki aralığa göre hız
-      const on = onSt().sort((a, b) => mod(a.s) - mod(b.s));
-      const m2 = on.length;
-      on.forEach((x, k) => {
-        if (!spread) { x.v = x.vOwn; return; }
-        if (m2 < 2) { x.v = clamp(vRef, x.vMin, x.vMax); return; }
-        const ahead = on[(k + 1) % m2], g = mod(ahead.s - x.s) || L, G = L / m2;
-        x.v = clamp(vRef * (1 + 0.8 * (g - G) / G), x.vMin, x.vMax);
-      });
+      // hız: dağıtımlı modda herkes ortak sabit hız, dağıtmasızda kendi hızı
+      const on = onSt();
+      on.forEach((x) => { x.v = spread ? vRef : x.vOwn; });
       for (const x of on) {
         if (s > 0) { x.s = mod(x.s + x.v * dt); x.traveled += x.v * dt; x.capSec += dt; }
         const np = routeAt(R, x.s);
@@ -1759,9 +1748,9 @@ const Engine = (() => {
 
   /* ---------- 7/24 güvenlik devriyesi ----------
      Devriye yuvaları kapalı rotada eşit aralıkla döner; her yuvada her an bir drone bulunması hedeflenir (güvenlik önce).
-     Şarj/kalkış istasyonları ve tamir istasyonu p-medyan ile yerleştirilir; istasyon sayısı, rastgele arızalı
-     Monte Carlo benzetimlerinde en kötü senaryo kapsamasına göre seçilir; eşitlikte yedek bulunurluğu ve enerji belirler. */
-  const SEC_DEFAULTS = { onStation: 2, reserve: 1, mtbfH: 150, mttrH: 2, chargers: 3, maxStations: 4, hours: 24, runs: 12, seed: 7, groundKmh: 25, marginMin: 3, critPct: 40 };
+     Şarj/kalkış istasyonları p-medyan ile yerleştirilir; istasyon sayısı, her düzen için yapılan belirlenimci benzetimde
+     kapsamaya göre seçilir; eşitlikte yedek bulunurluğu ve enerji belirler. Arıza ve tamir modellenmez. */
+  const SEC_DEFAULTS = { onStation: 2, reserve: 1, chargers: 3, maxStations: 4, hours: 24, marginMin: 3 };
   function mulberry32(a) {
     return () => { a |= 0; a = (a + 0x6D2B79F5) | 0; let t = Math.imul(a ^ (a >>> 15), 1 | a); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
   }
@@ -1841,15 +1830,14 @@ const Engine = (() => {
   }
 
   /* Tek bir 7/24 benzetim koşusu (10 sn adım). record: harita oynatımı için zaman çizelgesi ve seriler üretir. */
-  function runSecurity(S, seed, record) {
-    const { dr, k, R, stations, repair, sp, horizon, vSlot } = S;
-    const rnd = mulberry32(seed);
+  function runSecurity(S, record) {
+    const { dr, k, R, stations, sp, horizon, vSlot } = S;
     const dt = 10, nSteps = Math.ceil(horizon / dt);
-    const swapSec = sp.swapMin * 60, margin = sp.marginMin * 60, vGround = sp.groundKmh / 3.6, road = 1.4;
+    const swapSec = sp.swapMin * 60, margin = sp.marginMin * 60;
     const DR = dr.map((x, i) => ({ i, x, st: 'ready', pos: stations[x.station].slice(), z: 0, used: 0, slot: -1, t0: 0, t1: 0, from: null, to: null, rate: 0,
-      spare: new Array(Math.max(0, x.nb - 1)).fill(0), readyAt: 0, sorties: 0, flight: 0, energy: 0, failures: 0, tl: record ? [] : null }));
+      spare: new Array(Math.max(0, x.nb - 1)).fill(0), readyAt: 0, sorties: 0, flight: 0, energy: 0, tl: record ? [] : null }));
     const chargers = stations.map(() => new Array(Math.max(1, sp.chargers)).fill(0));
-    let vehicleFree = 0, t = 0;
+    let t = 0;
     const slotPos = (j, tt) => routeAt(R, j * R.L / k + vSlot * tt);
     const bat = (d) => Math.max(0, 100 * (1 - d.used / d.x.full));
     const push = (d, kind, extra, at) => {
@@ -1862,8 +1850,9 @@ const Engine = (() => {
     const eRet = (d) => dist(d.pos, stations[d.x.station]) / d.x.vgT * d.x.pT / 3600 + d.x.eDesc;
     const moveLinear = (d) => { const f = clamp((t - d.t0) / ((d.t1 - d.t0) || 1), 0, 1); d.pos = [d.from[0] + (d.to[0] - d.from[0]) * f, d.from[1] + (d.to[1] - d.from[1]) * f]; };
     // ölçümler
+    // failT: yuvanın zorunlu olarak boş kaldığı an (yanıt süresi ölçümü için)
     const gapStart = new Array(k).fill(null), failT = new Array(k).fill(null), resp = [];
-    let warm = null, covAcc = 0, fullAcc = 0, maxGap = 0, resOk = 0, failures = 0, energy = 0, handovers = 0, gapsN = 0;
+    let warm = null, covAcc = 0, fullAcc = 0, maxGap = 0, resOk = 0, energy = 0, handovers = 0, gapsN = 0;
     const series = record ? { occ: [], ready: [], air: [] } : null;
 
     const startBack = (d, kind, msg) => {
@@ -1896,39 +1885,14 @@ const Engine = (() => {
       push(d, 'wait', { msg: reason });
       if (d.tl) { d.z = d.x.alt; push(d, 'climb', { vs: d.x.climb }, t + d.x.tClimb); const keep = d.pos; d.pos = d.to; push(d, 'leg', { vg: d.x.vgT, va: d.x.va, hdg: hdgOf(d.from, d.to) }, d.t1); d.pos = keep; d.z = 0; }
     };
-    const fail = (d) => {
-      failures++; d.failures++;
-      const wasSlot = d.slot;
-      if (wasSlot >= 0 && d.st === 'on') failT[wasSlot] = t;
-      d.slot = -1;
-      const crit = rnd() < sp.critPct / 100;
-      const toRep = dist(d.pos, repair) / d.x.vgT * d.x.pT / 3600 + d.x.eDesc;
-      const types = crit ? ['motor arızası', 'pervane hasarı', 'güç kesintisi'] : ['GPS sapması', 'kamera arızası', 'iletişim kesintisi'];
-      const what = types[Math.floor(rnd() * types.length)];
-      if (!crit && d.x.usable - d.used >= toRep) {
-        d.st = 'toRepair'; d.from = d.pos.slice(); d.to = repair; d.t0 = t;
-        const th = dist(d.from, d.to) / d.x.vgT; d.t1 = t + th + d.x.tDesc; d.rate = toRep / ((d.t1 - t) || 1);
-        push(d, 'fail', { msg: `ARIZA (hafif): ${what}. Uçarak tamir istasyonuna gidiyor.`, cap: false });
-        if (d.tl) { const keep = d.pos; d.pos = d.to; push(d, 'rth', {}, t + th); d.z = 0; push(d, 'land', {}, d.t1); d.pos = keep; d.z = d.x.alt; }
-      } else {
-        d.st = 'down';
-        push(d, 'fail', { msg: `ARIZA (kritik): ${what}. Acil iniş yapıldı, kurtarma aracı yola çıktı.`, cap: false });
-        d.z = 0;
-        const start = Math.max(t, vehicleFree), drive = dist(repair, d.pos) * road / vGround;
-        d.t1 = start + drive; vehicleFree = start + 2 * drive;
-        push(d, 'down', {}, Math.min(t + 20, d.t1));
-      }
-    };
-
     for (let s = 0; s <= nSteps; s++) {
       t = s * dt;
-      // 1) durum geçişleri, hareket, enerji, arıza
+      // 1) durum geçişleri, hareket, enerji
       for (const d of DR) {
-        const flying = d.st === 'out' || d.st === 'on' || d.st === 'back' || d.st === 'toRepair';
+        const flying = d.st === 'out' || d.st === 'on' || d.st === 'back';
         if (flying && s > 0) {
           const de = (d.st === 'on' ? d.x.pOn / 3600 : d.rate) * dt;
           d.used += de; d.energy += de; energy += de; d.flight += dt;
-          if (rnd() < dt / (sp.mtbfH * 3600)) { fail(d); continue; }
         }
         switch (d.st) {
           case 'charge': if (t >= d.readyAt) { d.st = 'ready'; d.used = 0; } break;
@@ -1952,19 +1916,6 @@ const Engine = (() => {
             break;
           }
           case 'back': moveLinear(d); if (t >= d.t1) land(d); break;
-          case 'toRepair': moveLinear(d); if (t >= d.t1) { d.pos = repair.slice(); d.z = 0; d.st = 'repair'; d.readyAt = t + sp.mttrH * 3600 * 0.4 * (0.5 + rnd()); push(d, 'repair', { msg: 'Tamir başladı (hafif arıza).' }); } break;
-          case 'down':
-            if (t >= d.t1) { d.st = 'tow'; d.from = d.pos.slice(); d.to = repair; d.t0 = t; d.t1 = t + dist(d.from, repair) * road / vGround; push(d, 'tow', { msg: 'Kurtarma aracı drone\'u aldı, tamir istasyonuna götürüyor.' }); }
-            break;
-          case 'tow': moveLinear(d); if (t >= d.t1) { d.pos = repair.slice(); d.st = 'repair'; d.readyAt = t + sp.mttrH * 3600 * (0.5 + rnd()); push(d, 'repair', { msg: 'Tamir başladı (kritik arıza).' }); } break;
-          case 'repair':
-            if (t >= d.readyAt) {
-              d.st = 'deliver'; d.from = repair.slice(); d.to = stations[d.x.station]; d.t0 = t; d.t1 = t + dist(d.from, d.to) * road / vGround;
-              d.used = 0; d.spare = d.spare.map(() => t);
-              push(d, 'deliver', { msg: 'Tamir tamamlandı, istasyona teslim ediliyor.' });
-            }
-            break;
-          case 'deliver': moveLinear(d); if (t >= d.t1) { d.pos = d.to.slice(); d.st = 'ready'; push(d, 'ready', { msg: 'Göreve hazır (yedekte).' }); } break;
           default: break;
         }
       }
@@ -1995,7 +1946,7 @@ const Engine = (() => {
           if (has && gapStart[j] !== null) { maxGap = Math.max(maxGap, t - gapStart[j]); gapStart[j] = null; }
         }
       }
-      for (const d of DR) { if (d.st === 'ready') readyN++; if (d.st === 'out' || d.st === 'on' || d.st === 'back' || d.st === 'toRepair') airN++; }
+      for (const d of DR) { if (d.st === 'ready') readyN++; if (d.st === 'out' || d.st === 'on' || d.st === 'back') airN++; }
       if (warm === null && (occN === k || t >= 1800)) warm = t;
       if (warm !== null && t > warm) { covAcc += occN / k * dt; if (occN === k) fullAcc += dt; }
       if (readyN >= sp.reserve) resOk += dt;
@@ -2006,9 +1957,9 @@ const Engine = (() => {
     // kalan uçuşları zaman çizelgesinde kapat
     if (record) DR.forEach((d) => { if (d.tl && d.tl.length && d.tl[d.tl.length - 1].t > horizon + 3600) d.tl = d.tl.filter((x) => x.t <= horizon + 3600); });
     return {
-      coverage: covAcc / span, full: fullAcc / span, maxGapSec: maxGap, reserveAvail: resOk / (horizon + dt), failures, energyWh: energy, handovers, gaps: gapsN,
+      coverage: covAcc / span, full: fullAcc / span, maxGapSec: maxGap, reserveAvail: resOk / (horizon + dt), energyWh: energy, handovers, gaps: gapsN,
       avgRespSec: resp.length ? resp.reduce((a, b) => a + b, 0) / resp.length : 0, setupSec: warm || 0,
-      drones: DR.map((d) => ({ sorties: d.sorties, failures: d.failures, flightSec: d.flight, energyWh: d.energy, timeline: d.tl })), series,
+      drones: DR.map((d) => ({ sorties: d.sorties, flightSec: d.flight, energyWh: d.energy, timeline: d.tl })), series,
     };
   }
 
@@ -2454,7 +2405,7 @@ const Engine = (() => {
     const m = input.mission, env = input.env, costs = input.costs;
     const sp = Object.assign({}, SEC_DEFAULTS, input.security || {}, { swapMin: m.swapMin });
     sp.onStation = Math.max(1, Math.round(sp.onStation)); sp.reserve = Math.max(0, Math.round(sp.reserve));
-    sp.maxStations = Math.max(1, Math.round(sp.maxStations)); sp.runs = clamp(Math.round(sp.runs), 1, 60); sp.chargers = Math.max(1, Math.round(sp.chargers));
+    sp.maxStations = Math.max(1, Math.round(sp.maxStations)); sp.chargers = Math.max(1, Math.round(sp.chargers));
     const parcelsIn = (input.parcels || []).filter((p) => p && p.pts && p.pts.length >= 3);
     if (!parcelsIn.length) return { error: 'Güvenlik alanı için en az bir arsa sınırı gerekli. Haritada Arsa ekle aracını kullanın.' };
     const pIdx = clamp(Math.round(input.active || 0), 0, parcelsIn.length - 1);
@@ -2514,45 +2465,27 @@ const Engine = (() => {
     const mMax = Math.max(mMin, Math.min(sp.maxStations, n, mMin + 2, cands.length));
     if (mMin > sp.maxStations) warn('warn', `Şarj kapasitesi ve menzil için en az ${mMin} istasyon gerekiyor; azami istasyon sayısı (${sp.maxStations}) aşıldı.`);
 
-    // tamir istasyonu: arıza (rota) ve teslim (istasyon) yol mesafesini en aza indiren aday
-    const repairFor = (sites, perSite) => {
-      let best = null, bc = Infinity;
-      for (const c of cands) {
-        let s = 0;
-        for (let q = 0; q < demand.length; q++) s += dist(c, demand[q]);
-        s = s / demand.length * 2;
-        sites.forEach((st, si) => { s += dist(c, st) * perSite[si] / Math.max(1, n); });
-        if (s < bc) { bc = s; best = c; }
-      }
-      return best;
-    };
     // dronelar istasyonlara: tipler karışık ve sayılar dengeli dağıtılır
     const order = base.map((_, q) => q).sort((a, b) => (base[a].pOn / base[a].usable) - (base[b].pOn / base[b].usable));
     const buildCfg = (mm) => {
       const pl = place(mm), sites = pl.sites;
       const dr = base.map((x) => Object.assign({}, x));
       order.forEach((q, r) => { dr[q].station = r % sites.length; });
-      const perSite = sites.map((_, si) => dr.filter((x) => x.station === si).length);
-      return { mm, pl, sites, dr, repair: repairFor(sites, perSite) };
+      return { mm, pl, sites, dr };
     };
     const configs = [];
     for (let mm = mMin; mm <= mMax; mm++) {
       const cfg = buildCfg(mm);
-      const S = { dr: cfg.dr, k, R, stations: cfg.sites, repair: cfg.repair, sp, horizon, vSlot };
-      const runs = [];
-      for (let r = 0; r < sp.runs; r++) runs.push(runSecurity(S, sp.seed + 1009 * r, false));
-      const covs = runs.map((x) => x.coverage).sort((a, b) => a - b);
-      const q10 = covs[Math.floor(0.1 * (covs.length - 1))];
-      const mean = (f) => runs.reduce((a, x) => a + f(x), 0) / runs.length;
-      configs.push({ m: mm, cfg, covMean: mean((x) => x.coverage), covP10: q10, covMin: covs[0], fullMean: mean((x) => x.full),
-        maxGapP90: runs.map((x) => x.maxGapSec).sort((a, b) => a - b)[Math.floor(0.9 * (runs.length - 1))],
-        reserveMean: mean((x) => x.reserveAvail), energyMean: mean((x) => x.energyWh), failuresMean: mean((x) => x.failures), respMean: mean((x) => x.avgRespSec), avgD: cfg.pl.avgD });
+      // arıza modeli olmadığından benzetim belirlenimcidir: her düzen için tek koşu yeterli
+      const x = runSecurity({ dr: cfg.dr, k, R, stations: cfg.sites, sp, horizon, vSlot }, false);
+      configs.push({ m: mm, cfg, covMean: x.coverage, fullMean: x.full, maxGap: x.maxGapSec,
+        reserveMean: x.reserveAvail, energyMean: x.energyWh, respMean: x.avgRespSec, avgD: cfg.pl.avgD });
     }
-    // güvenlik önce: en kötü senaryo kapsaması, sonra yedek bulunurluğu, sonra enerji, sonra daha az istasyon
-    const rk = (c) => [-Math.round(c.covP10 * 400), -Math.round(c.reserveMean * 100), Math.round(c.energyMean), c.m];
+    // güvenlik önce: kapsama, sonra yedek bulunurluğu, sonra enerji, sonra daha az istasyon
+    const rk = (c) => [-Math.round(c.covMean * 400), -Math.round(c.reserveMean * 100), Math.round(c.energyMean), c.m];
     const chosen = configs.slice().sort((a, b) => { const A = rk(a), B = rk(b); for (let q = 0; q < A.length; q++) if (A[q] !== B[q]) return A[q] - B[q]; return 0; })[0];
-    const S = { dr: chosen.cfg.dr, k, R, stations: chosen.cfg.sites, repair: chosen.cfg.repair, sp, horizon, vSlot };
-    const rep = runSecurity(S, sp.seed, true);
+    const S = { dr: chosen.cfg.dr, k, R, stations: chosen.cfg.sites, sp, horizon, vSlot };
+    const rep = runSecurity(S, true);
 
     // filo yeterliliği (analitik)
     const avgD = chosen.cfg.pl.avgD;
@@ -2562,9 +2495,7 @@ const Engine = (() => {
       const cyc = tOn + x.tClimb + 2 * tr + x.tDesc + sp.swapMin * 60;
       const period = x.fuel ? cyc : Math.max(cyc, (cyc + x.chargeSec * 0.85) / x.nb);
       const dty = period > 0 ? tOn / period : 0;
-      const downH = sp.mttrH + 0.3;
-      const a = 1 / (1 + dty / sp.mtbfH * downH);
-      return { name: x.name, tOn, duty: dty, avail: a, cap: dty * a };
+      return { name: x.name, tOn, duty: dty, cap: dty };
     });
     const capSum = duty.reduce((a, x) => a + x.cap, 0), capAvg = capSum / n;
     const needed = capAvg > 0 ? Math.ceil(k * 1.1 / capAvg) + sp.reserve : Infinity;
@@ -2573,7 +2504,7 @@ const Engine = (() => {
     duty.forEach((x) => { if (x.tOn <= 0) warn('crit', `${x.name}: batarya, istasyondan devriye rotasına gidiş dönüşe bile yetmiyor.`); });
     if (n < needed) warn('crit', `Aynı anda ${k} drone devriyesi ve ${sp.reserve} hazır yedek için en az ${needed} drone gerekir; filoda ${n} uygun drone var. Bu filoyla sürekli sağlanabilen devriye: ${achievable} drone.`);
     if (rep.coverage < 0.97) warn('crit', `Güvenlik kapsaması %${(rep.coverage * 100).toFixed(1)}. Drone, yedek batarya veya şarj yuvası ekleyin.`);
-    else if (chosen.covP10 < 0.98) warn('warn', `En kötü senaryolarda (%10) kapsama %${(chosen.covP10 * 100).toFixed(1)} seviyesine iniyor.`);
+    else if (rep.full < 0.95) warn('warn', `Tüm devriye yuvalarının aynı anda dolu olduğu süre %${(rep.full * 100).toFixed(1)}.`);
     if (rep.reserveAvail < 0.9 && sp.reserve > 0) warn('warn', `Hazır yedek drone hedefi zamanın yalnızca %${(rep.reserveAvail * 100).toFixed(0)}'inde sağlanıyor.`);
     Object.entries(reasons).forEach(([i, r]) => warn('warn', `${input.drones[i].name}: ${r} Planlamaya katılmadı.`));
 
@@ -2584,7 +2515,7 @@ const Engine = (() => {
       const x = chosen.cfg.dr[q], c = x.ctx, rr = rep.drones[q], st = chosen.cfg.sites[x.station];
       return { name: d.name, idx: i, used: true, empty: false, reason: null, type: d.type, source: d.source, spec: d, homeIdx: x.station, stationIdx: x.station, parcelIdx: [pIdx],
         alt: c.alt, gsdCm: c.gsd * 100, fpW: c.fpW, va: c.va, vgCap: c.vgCap, wAlt: c.wAlt, rho: c.rho, speeds: c.sp, usable: c.usable, full: c.full, photoDist: c.photoDist,
-        timeSec: horizon, energyWh: rr.energyWh, sorties: rr.sorties, failures: rr.failures, flightSec: rr.flightSec, duty: duty[q].duty,
+        timeSec: horizon, energyWh: rr.energyWh, sorties: rr.sorties, flightSec: rr.flightSec, duty: duty[q].duty,
         parts: { climb: 0, cruise: rr.energyWh, turn: 0, hover: 0 }, distM: 0, photos: 0, maxUsePct: 100,
         timeline: rr.timeline.map((s) => Object.assign(s, { ll: ll([s.x, s.y]) })), lanes: [],
         wps: [{ p: st, z: 0 }, { p: st, z: c.alt }, ...R.route.map((p) => ({ p, z: c.alt, cap: true })), { p: st, z: c.alt }, { p: st, z: 0 }]
@@ -2594,9 +2525,9 @@ const Engine = (() => {
     let defense;
     if (input.defense && input.defense.enabled) {
       const poisIn = (input.pois || []).map(pj.toXY).filter((q) => pointInPoly(q, poly));
-      defense = planDefense({ poly, cands, stations: chosen.cfg.sites, repair: chosen.cfg.repair,
+      defense = planDefense({ poly, cands, stations: chosen.cfg.sites,
         repDrones: rep.drones.map((r, q) => ({ name: base[q].name, timeline: r.timeline })),
-        assets: [...chosen.cfg.sites, chosen.cfg.repair, centroid(poly), ...poisIn], horizon, ll, origin }, input.defense);
+        assets: [...chosen.cfg.sites, centroid(poly), ...poisIn], horizon, ll, origin }, input.defense);
       const o = defense.overall;
       const last = defense.sensitivity[defense.sensitivity.length - 1];
       const recTxt = defense.recommendedOk ? `Sızmayı %5 altına indirmek için önerilen önleyici sayısı: ${defense.recommendedInterceptors}.` : `${last.interceptors} önleyiciyle bile sızma %${Math.round(last.leakRate * 100)}; önleyicinin yanında daha erken tespit ve ikinci bir etkisizleştirme katmanı gerekir.`;
@@ -2617,11 +2548,11 @@ const Engine = (() => {
       route: R.route.map(ll), routeLenM: R.L, rings: R.rings, loopSec: R.L / vSlot, vSlot, k, reserve: sp.reserve,
       revisitSec: R.L / vSlot / k,
       stations: chosen.cfg.sites.map((p, si) => ({ ll: ll(p), drones: chosen.cfg.dr.filter((x) => x.station === si).map((x) => x.idx), chargers: sp.chargers })),
-      repair: { ll: ll(chosen.cfg.repair) }, slots: k,
-      configs: configs.map((c) => ({ m: c.m, covMean: c.covMean, covP10: c.covP10, covMin: c.covMin, fullMean: c.fullMean, maxGapP90: c.maxGapP90,
-        reserveMean: c.reserveMean, energyMean: c.energyMean, failuresMean: c.failuresMean, respMean: c.respMean, avgD: c.avgD, chosen: c === chosen })),
-      chosenM: chosen.m, runs: sp.runs, fleet,
-      rep: { coverage: rep.coverage, full: rep.full, maxGapSec: rep.maxGapSec, reserveAvail: rep.reserveAvail, failures: rep.failures, energyWh: rep.energyWh,
+      slots: k,
+      configs: configs.map((c) => ({ m: c.m, covMean: c.covMean, fullMean: c.fullMean, maxGap: c.maxGap,
+        reserveMean: c.reserveMean, energyMean: c.energyMean, respMean: c.respMean, avgD: c.avgD, chosen: c === chosen })),
+      chosenM: chosen.m, fleet,
+      rep: { coverage: rep.coverage, full: rep.full, maxGapSec: rep.maxGapSec, reserveAvail: rep.reserveAvail, energyWh: rep.energyWh,
         avgRespSec: rep.avgRespSec, setupSec: rep.setupSec, handovers: rep.handovers, gaps: rep.gaps, series: rep.series, seriesStep: 60 },
       drones, warnings,
       homes: [], parcels: [], baseline: { energyWh: 0, timeSec: 0 },
@@ -2802,16 +2733,10 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
   }
   const SEC_FIELDS = [
     { k: 'onStation', l: 'Aynı anda devriyedeki drone', u: 'adet', min: 1, max: 6, step: 1, h: 'Güvenlik seviyesi: her an havada devriye gezen drone sayısı.' },
-    { k: 'reserve', l: 'Her an hazır yedek', u: 'adet', min: 0, max: 6, step: 1, h: 'İstasyonda şarjlı bekleyen, arızada hemen kalkacak drone.' },
+    { k: 'reserve', l: 'Her an hazır yedek', u: 'adet', min: 0, max: 6, step: 1, h: 'İstasyonda şarjlı bekleyen, devriyede boşluk oluşursa hemen kalkacak drone.' },
     { k: 'chargers', l: 'İstasyon başına şarj yuvası', u: 'adet', min: 1, max: 12, step: 1 },
     { k: 'maxStations', l: 'Azami istasyon sayısı', u: 'adet', min: 1, max: 8, step: 1 },
     { k: 'marginMin', l: 'Görev devri payı', u: 'dk', min: 0, max: 15, step: 0.5, wide: true, h: 'Yedek drone, görevdeki drone ayrılmadan bu kadar önce yuvaya varacak şekilde kalkar.' },
-  ];
-  const SEC_FAIL_FIELDS = [
-    { k: 'mtbfH', l: 'Arızalar arası ortalama süre', u: 'uçuş sa', min: 1, max: 100000, step: 1, h: 'MTBF. Arızalar bu ortalamayla rastgele (üstel) oluşur.' },
-    { k: 'mttrH', l: 'Ortalama tamir süresi', u: 'saat', min: 0.1, max: 72, step: 0.1 },
-    { k: 'critPct', l: 'Kritik arıza payı', u: '%', min: 0, max: 100, step: 5, h: 'Kritik arızada acil iniş ve araçla kurtarma; hafif arızada drone uçarak tamire gider.' },
-    { k: 'groundKmh', l: 'Kurtarma aracı hızı', u: 'km/sa', min: 5, max: 90, step: 1 },
   ];
   const DEF_SENS_FIELDS = [
     { k: 'radars', l: 'Radar', u: 'adet', min: 0, max: 6, step: 1 },
@@ -2838,9 +2763,7 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
     { k: 'runs', l: 'Senaryo başına deneme', u: 'adet', min: 1, max: 200, step: 1 },
   ];
   const SEC_SIM_FIELDS = [
-    { k: 'hours', l: 'Benzetim süresi', u: 'saat', min: 1, max: 72, step: 1 },
-    { k: 'runs', l: 'Rastgele deneme sayısı', u: 'adet', min: 1, max: 60, step: 1, h: 'Her istasyon düzeni bu kadar farklı arıza senaryosuyla denenir.' },
-    { k: 'seed', l: 'Rastgelelik tohumu', u: '', min: 1, max: 99999, step: 1, wide: true, h: 'Aynı tohum aynı arıza senaryosunu üretir; değiştirerek başka senaryoları görün.' },
+    { k: 'hours', l: 'Benzetim süresi', u: 'saat', min: 1, max: 72, step: 1, wide: true, h: 'Her istasyon düzeni bu süre boyunca bir kez benzetilir; arıza modellenmediği için sonuç belirlenimcidir.' },
   ];
 
   /* ---------- Doğrulama: içe aktarılan veya saklanan veriye güvenilmez ---------- */
@@ -2882,7 +2805,7 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
     const pull = (src, dst, fields) => { if (src && typeof src === 'object') fields.forEach((f) => { dst[f.k] = num(src[f.k], f, dst[f.k]); }); };
     pull(raw.env, d.env, ENV_FIELDS);
     pull(raw.costs, d.costs, COST_FIELDS);
-    pull(raw.security, d.security, [...SEC_FIELDS, ...SEC_FAIL_FIELDS, ...SEC_SIM_FIELDS]);
+    pull(raw.security, d.security, [...SEC_FIELDS, ...SEC_SIM_FIELDS]);
     if (raw.defense && typeof raw.defense === 'object') {
       pull(raw.defense, d.defense, [...DEF_SENS_FIELDS, ...DEF_EFF_FIELDS, ...DEF_ASM_FIELDS, { k: 'seed', min: 1, max: 99999 }]);
       d.defense.enabled = raw.defense.enabled !== false;
@@ -3038,8 +2961,6 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
       L.marker(s.ll, { icon: divIcon(`<div class="pin-st"><i class="ph-fill ph-charging-station"></i><span>Ş${si + 1}</span></div>`, [44, 30]), title: `Şarj ve kalkış istasyonu Ş${si + 1}: ${names}`, alt: `İstasyon Ş${si + 1}`, zIndexOffset: 950 })
         .bindTooltip(`Ş${si + 1}: ${esc(names)} (${s.chargers} şarj yuvası)`, { direction: 'top', offset: [0, -14] }).addTo(gRoutes);
     });
-    L.marker(R.repair.ll, { icon: divIcon('<div class="pin-rep"><i class="ph-fill ph-wrench"></i></div>', [30, 30]), title: 'Tamir istasyonu', alt: 'Tamir istasyonu', zIndexOffset: 960 })
-      .bindTooltip('Tamir istasyonu', { direction: 'top', offset: [0, -14] }).addTo(gRoutes);
     if (R.defense) {
       // tespit ve önleme katmanı: sensörler ve menzil halkaları
       const cnt = {};
@@ -3330,7 +3251,7 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
 
   /* ---------- Görev, ortam, maliyet sekmeleri ---------- */
   const MODE_HELP = {
-    security: 'Seçili arsada 7/24 güvenlik devriyesi. Şarj ve kalkış istasyonları, tamir istasyonu ve görev devirleri otomatik planlanır; rastgele arızalar dahil binlerce saatlik benzetimle en güvenli düzen seçilir.',
+    security: 'Seçili arsada 7/24 güvenlik devriyesi. Şarj ve kalkış istasyonları ve görev devirleri otomatik planlanır; her istasyon düzeni benzetilir ve en güvenli düzen seçilir.',
     coverage: 'Her arsa bindirmeli şeritlerle taranır. Arsa, ona atanan dronelar arasında iş hızı ve enerji verimine göre bölüşülür.',
     perimeter: 'Dronelar arsa sınırlarının içinden zaman kaydırmalı tur atar. Sürekli gözlemde batarya değişimleri sırasında da devriye sürer.',
     poi: 'İlgi noktaları bulundukları arsaya, oradan da dronelara bölüştürülür; her drone için en kısa sıra (en yakın komşu ve 2-opt) bulunur.',
@@ -3444,10 +3365,10 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
     const T = R.totals;
     if (R.mode === 'security') {
       $('#hdrStatus').replaceChildren(icon(crit ? 'warning-octagon' : 'shield-check', true),
-        h('span', null, h('strong', { text: `Güvenlik %${fmt(R.rep.coverage * 100, 2)}` }), `, ${R.stations.length} istasyon, ${R.k} devriye + ${R.reserve} yedek, ${R.rep.failures} arıza / ${fmt(R.windowSec / 3600)} sa`));
+        h('span', null, h('strong', { text: `Güvenlik %${fmt(R.rep.coverage * 100, 2)}` }), `, ${R.stations.length} istasyon, ${R.k} devriye + ${R.reserve} yedek, ${fmt(R.windowSec / 3600)} sa benzetim`));
       $('#hdrStatus').firstChild.style.color = crit ? 'var(--crit)' : 'var(--ok)';
       if (Number($('#simSpeed').value) < 900) $('#simSpeed').value = '3600';
-      log('Plan', `Güvenlik planı: ${R.stations.length} şarj/kalkış istasyonu ve 1 tamir istasyonu; ${R.configs.length} düzen × ${R.runs} rastgele senaryo denendi, kapsama %${fmt(R.rep.coverage * 100, 2)} (${fmt(ms)} ms).`, crit ? 'crit' : 'ok', { replacePlan: true });
+      log('Plan', `Güvenlik planı: ${R.stations.length} şarj/kalkış istasyonu; ${R.configs.length} istasyon düzeni benzetildi, kapsama %${fmt(R.rep.coverage * 100, 2)} (${fmt(ms)} ms).`, crit ? 'crit' : 'ok', { replacePlan: true });
       return;
     }
     $('#hdrStatus').replaceChildren(icon(crit ? 'warning-octagon' : 'check-circle', true),
@@ -3523,7 +3444,7 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
         R.mode === 'coverage' && p.angle !== null ? h('div', null, h('b', { text: fmt((90 - p.angle + 360) % 180) + '°' }), 'şerit yönü') : null)
         : h('div', { class: 'sub', style: 'color:var(--crit);font-size:12.5px;margin-top:6px', text: 'Bu arsaya drone atanamadı.' }),
       R.mode === 'perimeter' && p.viewMean !== undefined && p.drones.length > 1 ? h('p', { class: 'chart-cap', text:
-        `Dronelar çevreye eşit aralıkla yayılır (aralık düzgünlüğü %${fmt(Math.max(0, 1 - p.spacingCv) * 100)}). Dağıtmadan uçsalardı: görüş %${fmt(p.viewBase * 100, 1)}, en uzun bekleme ${fmtSec(p.revisitMaxBase)}, aralık düzgünlüğü %${fmt(Math.max(0, 1 - p.spacingCvBase) * 100)}.` }) : null,
+        `Dronelar ortak sabit hızla döner, yeni kalkan en büyük boşluğa katılır (aralık düzgünlüğü %${fmt(Math.max(0, 1 - p.spacingCv) * 100)}). Kendi hızlarıyla uçup en yakın noktadan katılsalardı: görüş %${fmt(p.viewBase * 100, 1)}, en uzun bekleme ${fmtSec(p.revisitMaxBase)}, aralık düzgünlüğü %${fmt(Math.max(0, 1 - p.spacingCvBase) * 100)}.` }) : null,
       h('div', { class: 'chips' }, ...p.drones.map((i) => h('span', { class: 'chip' }, h('span', { class: 'swatch', style: `background:${dColor(i)}` }), `${R.drones[i].name} ${R.drones[i].alt} m`)))));
 
     const dlist = R.drones.filter((d) => d.used).map((d) => {
@@ -3599,13 +3520,13 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
     const r = R.rep, T = R.totals, F = R.fleet, chosen = R.configs.find((c) => c.chosen) || R.configs[0];
     const summary = h('div', { class: 'summary' },
       h('div', null, h('b', { text: '%' + fmt(r.coverage * 100, 2) }), h('span', { text: 'güvenlik kapsaması' }),
-        h('div', { class: 'delta', style: 'color:var(--muted)', text: `kötü senaryoda (%10) %${fmt(chosen.covP10 * 100, 2)}` })),
+        h('div', { class: 'delta', style: 'color:var(--muted)', text: `tüm yuvalar dolu: zamanın %${fmt(r.full * 100, 1)}` })),
       h('div', null, h('b', { text: fmtSec(r.maxGapSec) }), h('span', { text: 'en uzun devriye boşluğu' }),
         h('div', { class: 'delta', style: 'color:var(--muted)', text: `ort. müdahale ${fmtSec(r.avgRespSec)}` })),
       h('div', null, h('b', { text: '%' + fmt(r.reserveAvail * 100, 0) }), h('span', { text: `${R.reserve} hazır yedek bulunurluğu` })),
       h('div', null, h('b', { text: fmt(T.dailyTL) + ' TL' }), h('span', { text: 'günlük işletme maliyeti' })));
     const line = h('div', { class: 'costline' },
-      h('span', null, 'Arıza ', h('b', { text: `${r.failures} (beklenen ${fmt(chosen.failuresMean, 1)})` })),
+      h('span', null, 'Boşluk sayısı ', h('b', { text: fmt(r.gaps) })),
       h('span', null, 'Görev devri ', h('b', { text: fmt(r.handovers) })),
       h('span', null, 'Her noktaya ziyaret ', h('b', { text: fmtSec(R.revisitSec) })),
       h('span', null, 'Rota ', h('b', { text: `${fmt(R.routeLenM / 1000, 2)} km, ${R.rings} halka` })),
@@ -3615,16 +3536,12 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
       h('span', null, 'Asgari güvenli irtifa ', h('b', { text: fmt(R.minAlt) + ' m' })));
     const warns = R.warnings.length ? R.warnings.map((w) => h('div', { class: 'warn ' + w.level }, icon(w.level === 'crit' ? 'warning-octagon' : 'warning', true),
       h('span', null, h('span', { class: 'lvl', text: w.level === 'crit' ? 'Kritik: ' : 'Dikkat: ' }), w.msg)))
-      : [h('div', { class: 'warn ok' }, icon('shield-check', true), h('span', { text: 'Devriye, yedek ve tamir döngüsü güvenlik hedefini karşılıyor.' }))];
+      : [h('div', { class: 'warn ok' }, icon('shield-check', true), h('span', { text: 'Devriye ve yedek döngüsü güvenlik hedefini karşılıyor.' }))];
 
     const stations = R.stations.map((s, si) => h('div', { class: 'row-item' }, h('span', { class: 'tagk', text: 'Ş' + (si + 1) }),
       h('div', { class: 'grow' }, h('div', { text: `Şarj ve kalkış istasyonu, ${s.chargers} şarj yuvası` }), h('div', { class: 'sub num', text: `${s.ll[0].toFixed(5)}, ${s.ll[1].toFixed(5)}` }),
         h('div', { class: 'chips' }, ...s.drones.map((i) => h('span', { class: 'chip' }, h('span', { class: 'swatch', style: `background:${dColor(i)}` }), R.drones[i].name)))),
       h('button', { class: 'btn icon ghost', type: 'button', 'aria-label': `Ş${si + 1} istasyonuna odaklan`, onclick: () => map.setView(s.ll, Math.max(map.getZoom(), 17)) }, icon('crosshair'))));
-    const repair = h('div', { class: 'row-item' }, h('span', { class: 'pin-rep', style: 'width:26px;height:26px;font-size:15px' }, icon('wrench', true)),
-      h('div', { class: 'grow' }, h('div', { text: 'Tamir istasyonu' }), h('div', { class: 'sub num', text: `${R.repair.ll[0].toFixed(5)}, ${R.repair.ll[1].toFixed(5)}` }),
-        h('div', { class: 'sub', text: 'Arıza noktalarına ve istasyonlara toplam yol süresi en kısa olan konum.' })),
-      h('button', { class: 'btn icon ghost', type: 'button', 'aria-label': 'Tamir istasyonuna odaklan', onclick: () => map.setView(R.repair.ll, Math.max(map.getZoom(), 17)) }, icon('crosshair')));
     const saveHomes = h('button', { class: 'btn', type: 'button', onclick: () => {
       S.homes = R.stations.map((s, si) => ({ name: `İstasyon Ş${si + 1}`, ll: s.ll.slice() }));
       S.drones.forEach((d) => { d.manualHome = 0; });
@@ -3639,14 +3556,14 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
         h('div', null, h('b', { text: fmt(F.owned) }), 'uygun drone'),
         h('div', null, h('b', { text: fmt(F.needed) }), 'gereken (yedek dahil)'),
         h('div', null, h('b', { text: fmt(F.achievable) }), 'sürdürülebilir devriye')),
-      h('p', { class: 'chart-cap', text: `Bir drone zamanının ortalama %${fmt(F.duty.reduce((a, x) => a + x.duty, 0) / F.duty.length * 100)} kadarını devriyede geçirir; kalanı gidiş, dönüş, batarya değişimi ve şarj beklemesidir. Gereken sayıya arıza ve tamir süresi de katılmıştır.` }));
+      h('p', { class: 'chart-cap', text: `Bir drone zamanının ortalama %${fmt(F.duty.reduce((a, x) => a + x.duty, 0) / F.duty.length * 100)} kadarını devriyede geçirir; kalanı gidiş, dönüş, batarya değişimi ve şarj beklemesidir.` }));
 
     const cfgRows = R.configs.map((c) => h('tr', { class: c.chosen ? 'on' : null },
       h('td', null, c.chosen ? h('b', { text: `${c.m} (seçilen)` }) : String(c.m)),
-      h('td', { text: '%' + fmt(c.covMean * 100, 2) }), h('td', { text: '%' + fmt(c.covP10 * 100, 2) }),
-      h('td', { text: fmtSec(c.maxGapP90) }), h('td', { text: '%' + fmt(c.reserveMean * 100, 0) }), h('td', { text: fmt(c.energyMean / 1000, 1) + ' kWh' })));
+      h('td', { text: '%' + fmt(c.covMean * 100, 2) }), h('td', { text: '%' + fmt(c.fullMean * 100, 1) }),
+      h('td', { text: fmtSec(c.maxGap) }), h('td', { text: '%' + fmt(c.reserveMean * 100, 0) }), h('td', { text: fmt(c.energyMean / 1000, 1) + ' kWh' })));
     const cfgTable = h('div', { class: 'cfgwrap' }, h('table', { class: 'cfgt' },
-      h('thead', null, h('tr', null, ...['İstasyon', 'Kapsama', 'Kötü %10', 'Boşluk', 'Yedek', 'Enerji'].map((t) => h('th', { scope: 'col', text: t })))),
+      h('thead', null, h('tr', null, ...['İstasyon', 'Kapsama', 'Tam dolu', 'Boşluk', 'Yedek', 'Enerji'].map((t) => h('th', { scope: 'col', text: t })))),
       h('tbody', null, cfgRows)));
 
     const dlist = R.drones.map((d, i) => {
@@ -3661,7 +3578,7 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
         h('div', { class: 'dres-grid' },
           h('div', null, h('b', { text: fmtDur(d.flightSec) }), 'uçuş'),
           h('div', null, h('b', { text: fmt(d.sorties) }), 'sorti'),
-          h('div', null, h('b', { text: fmt(d.failures) }), 'arıza'),
+          h('div', null, h('b', { text: fmt(d.flightSec > 0 ? d.energyWh / (d.flightSec / 3600) : 0) + ' W' }), 'ortalama güç'),
           h('div', null, h('b', { text: fmt(d.energyWh / 1000, 2) + ' kWh' }), 'enerji'),
           h('div', null, h('b', { text: '%' + fmt(d.duty * 100) }), 'devriye oranı'),
           h('div', null, h('b', { text: fmt(d.va, 1) + ' m/s' }), 'hava hızı')),
@@ -3673,13 +3590,13 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
     box.replaceChildren(...[
       h('h2', { text: `7/24 güvenlik: ${R.parcel.name}` }), summary, line,
       h('h2', { text: 'Uyarılar' }), h('div', { class: 'warns' }, warns),
-      h('h2', { text: 'Görevdeki drone sayısı' }), chartBox('cOcc', `24 saat boyunca devriyedeki drone sayısı. Hedef ${R.k}; altına düşen anlar arıza veya geç devirdir.`),
+      h('h2', { text: 'Görevdeki drone sayısı' }), chartBox('cOcc', `24 saat boyunca devriyedeki drone sayısı. Hedef ${R.k}; altına düşen anlar ilk kurulum veya geç devirdir.`),
       h('h2', { text: 'Hazır yedek drone' }), chartBox('cReady', `İstasyonda şarjlı bekleyen drone sayısı. Hedef en az ${R.reserve}.`),
       defenseSection(),
-      h('h2', { text: 'İstasyon yerleşimi' }), h('div', { class: 'list' }, stations, repair), h('div', { class: 'add-row' }, saveHomes),
+      h('h2', { text: 'İstasyon yerleşimi' }), h('div', { class: 'list' }, stations), h('div', { class: 'add-row' }, saveHomes),
       h('h2', { text: 'Filo yeterliliği' }), fleetBox,
       h('h2', { text: 'Düzen karşılaştırması' }), cfgTable,
-      h('p', { class: 'chart-cap', text: `Her istasyon sayısı ${R.runs} farklı rastgele arıza senaryosuyla ${fmt(R.windowSec / 3600)} saat benzetildi. Önce kötü senaryo kapsaması, sonra yedek, sonra enerji karşılaştırıldı. Boşluk sütunu senaryoların %90'ında aşılmayan en uzun boşluktur.` }),
+      h('p', { class: 'chart-cap', text: `Her istasyon sayısı ${fmt(R.windowSec / 3600)} saat benzetildi. Önce kapsama, sonra yedek, sonra enerji karşılaştırıldı. Tam dolu: tüm devriye yuvalarının aynı anda dolu olduğu süre payı; Boşluk: en uzun boş kalma süresi.` }),
       h('h2', { text: 'Filo' }), ...dlist,
       sd ? [h('h2', { text: `Batarya: ${sd.name}` }), chartBox('cBat', 'Kalan batarya (%). Kesikli çizgi rezerv sınırı; dik çıkışlar batarya değişimidir.')] : null,
       securityNotes()].flat(2).filter(Boolean));
@@ -3759,12 +3676,11 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
   function securityNotes() {
     return h('details', { class: 'method' }, h('summary', { text: 'Güvenlik algoritması' }), h('ul', null,
       h('li', { text: 'Devriye rotası: alan, kamera izi genişliğinde iç içe halkalarla kaplanır ve tek kapalı rota oluşturulur. Hedef sayıda devriye yuvası bu rotada eşit aralıkla döner; her yuvada her an bir drone bulunması hedeflenir.' }),
-      h('li', { text: 'İstasyon sayısı: en az (uygun drone ÷ istasyon başına şarj yuvası); 4 ve üzeri dronede tek nokta arızasına karşı en az 2; en uzak rota noktası en kısa menzilin dörtte birinden uzaksa artırılır.' }),
-      h('li', { text: 'İstasyon konumu: rota üzerindeki noktalara ortalama mesafeyi en aza indiren p-medyan çözümü (açgözlü başlangıç ve takas iyileştirmesi). Tamir istasyonu: arıza noktalarına gidiş ve istasyonlara teslim yolunu en aza indiren konum.' }),
+      h('li', { text: 'İstasyon sayısı: en az (uygun drone ÷ istasyon başına şarj yuvası); 4 ve üzeri dronede yedeklilik için en az 2; en uzak rota noktası en kısa menzilin dörtte birinden uzaksa artırılır.' }),
+      h('li', { text: 'İstasyon konumu: rota üzerindeki noktalara ortalama mesafeyi en aza indiren p-medyan çözümü (açgözlü başlangıç ve takas iyileştirmesi). ' }),
       h('li', { text: 'Görev devri: görevdeki drone\'un rezerv sınırına kalan süresi, en yakın hazır drone\'un varış süresi artı devir payına inince yedek kalkar; yedek yuvaya varınca görevdeki drone döner. Boş yuvaya en yakın hazır drone hemen kalkar; güvenlik için gerekirse son yedek de kullanılır.' }),
       h('li', { text: 'Batarya: istasyondaki şarj yuvaları sırayla şarj eder; şarjlı yedek batarya yoksa drone şarjı bekler.' }),
-      h('li', { text: 'Arıza: uçuştaki her drone için arızalar ortalama MTBF ile rastgele oluşur. Kritik arızada acil iniş, kurtarma aracıyla tamire taşıma; hafif arızada drone uçarak tamire gider. Tamirden sonra istasyonuna teslim edilip yedeğe katılır.' }),
-      h('li', { text: 'Seçim: her istasyon sayısı birçok rastgele senaryoyla benzetilir; güvenlik önce gelir (kötü senaryo kapsaması), sonra hazır yedek, en son enerji ve istasyon sayısı.' })));
+      h('li', { text: 'Seçim: her istasyon sayısı bir kez benzetilir (arıza modellenmediği için sonuç belirlenimcidir); güvenlik önce gelir (kapsama), sonra hazır yedek, en son enerji ve istasyon sayısı.' })));
   }
   function drawCountChart(id, ser, step, target, label) {
     const cv = $('#' + id); if (!cv || !ser || !ser.length) return;
@@ -4137,7 +4053,7 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
       if (R && R.mode === 'perimeter' && s.msg) { log(i, s.msg, null, at); n++; continue; }
       if (R && R.mode === 'security') {
         // güvenlik benzetimi olayları kendi mesajını taşır; rutin şarj ve hazır bekleme kayda yazılmaz
-        if (s.msg) { log(i, s.msg, s.k === 'fail' ? 'crit' : s.k === 'ready' || s.k === 'deliver' ? 'ok' : /Boş kalan|zorunda/.test(s.msg) ? 'warn' : null, at); n++; }
+        if (s.msg) { log(i, s.msg, s.k === 'ready' ? 'ok' : /Boş kalan|zorunda/.test(s.msg) ? 'warn' : null, at); n++; }
         continue;
       }
       if (k === 1 && s.k === 'climb') { log(i, `Kalkış yapıldı, ${d.alt} m görev irtifasına tırmanıyor.`, null, at); n++; }
@@ -4481,7 +4397,6 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
     renderFields($('#envFields'), S.env, ENV_FIELDS, () => changed('env'));
     renderFields($('#costFields'), S.costs, COST_FIELDS, () => changed('cost'));
     renderFields($('#secFields'), S.security, SEC_FIELDS, () => changed('mission'));
-    renderFields($('#secFailFields'), S.security, SEC_FAIL_FIELDS, () => changed('mission'));
     renderFields($('#secSimFields'), S.security, SEC_SIM_FIELDS, () => changed('mission'));
     renderFields($('#defSensFields'), S.defense, DEF_SENS_FIELDS, () => changed('mission'));
     renderFields($('#defEffFields'), S.defense, DEF_EFF_FIELDS, () => changed('mission'));

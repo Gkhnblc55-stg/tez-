@@ -2,6 +2,8 @@
 
 Bu rehber, uygulamadaki 7/24 güvenlik devriyesi ve dış drone saldırısı simülasyonunu anlamak için gereken bilgileri bir araya getirir. Önce kullanılan endüstri mühendisliği yöntemlerini, sonra her birini anlamak için gereken ön bilgiyi, en son simülasyonun adım adım nasıl işlediğini ve sonuçların nasıl okunacağını anlatır.
 
+Lisans tezi için model sade tutulmuştur: drone arıza modeli (üstel dağılım), düzeltici bakım (tamir istasyonu, kurtarma aracı), kullanılabilirlik analizi ve çevre devriyesindeki oransal geri beslemeli hız kontrolü uygulamadan çıkarılmıştır. Performans göstergelerinin tamamı korunmuştur.
+
 Matematiksel modellerin tam yazımı (karar değişkenleri, amaç fonksiyonu, kısıtlar) için: [yoneylem-modelleri.md](yoneylem-modelleri.md).
 
 ## İçindekiler
@@ -22,21 +24,21 @@ Matematiksel modellerin tam yazımı (karar değişkenleri, amaç fonksiyonu, k�
 
 Uygulama üç soruyu birlikte yanıtlar:
 
-1. **Nereye kurayım?** Şarj ve kalkış istasyonları, tamir istasyonu, sensörler ve karıştırıcılar nereye konmalı? *(tesis yerleşimi)*
+1. **Nereye kurayım?** Şarj ve kalkış istasyonları, sensörler ve karıştırıcılar nereye konmalı? *(tesis yerleşimi)*
 2. **Nasıl işleteyim?** Hangi drone ne zaman kalkar, ne zaman devreder, batarya ve şarj sırası nasıl yönetilir? *(çizelgeleme ve atama)*
-3. **Ne kadar güvenliyim?** Rastgele arızalar ve dış saldırılar altında devriye kesintisiz sürüyor mu, saldırılar durduruluyor mu? *(stokastik benzetim ve risk ölçümü)*
+3. **Ne kadar güvenliyim?** Batarya ve şarj kısıtları altında devriye kesintisiz sürüyor mu, dış saldırılar durduruluyor mu? *(benzetim ve performans ölçümü)*
 
 ```mermaid
 flowchart TB
-  G[Girdiler: alan sınırı, filo, rüzgâr,<br/>MTBF/MTTR, sensör ve önleyici sayısı] --> Y[Yerleşim<br/>p-medyan, 1-medyan, kapsama]
-  Y --> B[Benzetim<br/>24 saat, 10 sn adım,<br/>rastgele arızalar]
-  B --> K{Karşılaştırma<br/>Monte Carlo, sözlükbilimsel seçim}
+  G[Girdiler: alan sınırı, filo, rüzgâr,<br/>sensör ve önleyici sayısı] --> Y[Yerleşim<br/>p-medyan, kapsama]
+  Y --> B[Benzetim<br/>24 saat, 10 sn adım,<br/>belirlenimci]
+  B --> K{Karşılaştırma<br/>sözlükbilimsel seçim}
   K -->|en güvenli düzen| S[Seçilen plan]
   S --> D[Saldırı benzetimi<br/>tespit, sınıflandırma, önleme]
   D --> R[Sonuçlar ve öneriler<br/>kapsama, sızma, önleyici sayısı]
 ```
 
-Uygulama bir **karar destek sistemidir**: en iyi düzeni kesin olarak ispatlamaz. Aday düzenleri üretir, her birini çok sayıda rastgele senaryoyla dener ve güvenliği en yüksek olanı seçer.
+Uygulama bir **karar destek sistemidir**: en iyi düzeni kesin olarak ispatlamaz. Aday düzenleri üretir, her birini 24 saat benzetir ve güvenliği en yüksek olanı seçer. Devriye benzetimi belirlenimcidir (aynı girdi her zaman aynı sonucu verir); rastgelelik yalnız dış saldırı benzetiminde vardır.
 
 ---
 
@@ -45,24 +47,21 @@ Uygulama bir **karar destek sistemidir**: en iyi düzeni kesin olarak ispatlamaz
 | # | Yöntem | Uygulamada nerede | İlgili ders veya konu |
 |---|---|---|---|
 | 1 | **Ayrık olay ve sabit adımlı benzetim** | 24 saatlik devriye (10 s adım), saldırı (1 s adım) | Benzetim (Simülasyon) |
-| 2 | **Monte Carlo yöntemi** | Her düzen 12 arıza senaryosuyla, her saldırı türü 20 denemeyle | Benzetim, Olasılık |
-| 3 | **Güvenilirlik analizi** (MTBF, MTTR, kullanılabilirlik) | Rastgele arızalar, tamir, filo kapasitesi | Güvenilirlik ve Bakım Mühendisliği |
-| 4 | **Tesis yerleşimi: p-medyan** | Şarj ve kalkış istasyonlarının yeri | Tesis Planlama, Yöneylem Araştırması |
-| 5 | **Tek tesis yerleşimi: 1-medyan** | Tamir istasyonunun yeri | Tesis Planlama |
-| 6 | **En büyük kapsama yerleşimi** | Radar, RF, kamera, akustik sensör ve karıştırıcı yerleri | Tesis Planlama (kapsama modelleri) |
-| 7 | **Kapasite planlama ve görev oranı** | Kaç drone gerekir; batarya ve şarj darboğazı | Üretim Planlama, Kapasite Planlama |
-| 8 | **Kuyruk (sıra) sistemi** | Şarj yuvalarında ilk gelen ilk çıkar sırası | Kuyruk Teorisi |
-| 9 | **Yedek parça ve emniyet stoğu mantığı** | Hazır yedek drone ve yedek bataryalar | Envanter (Stok) Yönetimi |
-| 10 | **Rotalama: GSP, en yakın komşu ve 2-opt** | Alan tarama ve noktasal kontrol turları | Araç Rotalama, Kombinatoryal Optimizasyon |
-| 11 | **Kapsama yol planlaması** | Biçerdöver (gidiş geliş) şeritleri, iç içe devriye halkaları | Rotalama, Robotik yol planlama |
-| 12 | **Çizelgeleme ve dağıtım kuralları** | Görev devri (sıcak devir), en acil tehdide önleyici atama | Çizelgeleme |
-| 13 | **Atama problemi** | Drone ile arsa/kalkış noktası, drone ile istasyon eşleştirme | Yöneylem Araştırması |
-| 14 | **Çok amaçlı karar verme** | Sözlükbilimsel seçim (güvenlik önce); enerji ve süre dengesi | Çok Kriterli Karar Verme |
-| 15 | **Sezgisel yöntemler** | Açgözlü seçim, takas iyileştirmesi, yerel arama | Sezgisel Optimizasyon |
-| 16 | **Risk ölçüleri ve yüzdelikler** | Kötü senaryo kapsaması (%10 alt yüzdelik), en uzun boşluk (%90) | İstatistik, Risk Analizi |
-| 17 | **Şans kısıtlı karar** | "Sızma oranı %5'in altında kalacak en az önleyici sayısı" | Stokastik Programlama |
-| 18 | **Duyarlılık analizi** | Önleyici sayısına göre sızma tablosu | Yöneylem Araştırması |
-| 19 | **Geri beslemeli kontrol** | Çevre devriyesinde dronların aralıklarını eşitleyen hız kuralı | Sistem Dinamiği, Kontrol |
+| 2 | **Monte Carlo yöntemi** | Her saldırı türü 20 denemeyle | Benzetim, Olasılık |
+| 3 | **Tesis yerleşimi: p-medyan** | Şarj ve kalkış istasyonlarının yeri | Tesis Planlama, Yöneylem Araştırması |
+| 4 | **En büyük kapsama yerleşimi** | Radar, RF, kamera, akustik sensör ve karıştırıcı yerleri | Tesis Planlama (kapsama modelleri) |
+| 5 | **Kapasite planlama ve görev oranı** | Kaç drone gerekir; batarya ve şarj darboğazı | Üretim Planlama, Kapasite Planlama |
+| 6 | **Kuyruk (sıra) sistemi** | Şarj yuvalarında ilk gelen ilk çıkar sırası | Kuyruk Teorisi |
+| 7 | **Yedek parça ve emniyet stoğu mantığı** | Hazır yedek drone ve yedek bataryalar | Envanter (Stok) Yönetimi |
+| 8 | **Rotalama: GSP, en yakın komşu ve 2-opt** | Alan tarama ve noktasal kontrol turları | Araç Rotalama, Kombinatoryal Optimizasyon |
+| 9 | **Kapsama yol planlaması** | Biçerdöver (gidiş geliş) şeritleri, iç içe devriye halkaları | Rotalama, Robotik yol planlama |
+| 10 | **Çizelgeleme ve dağıtım kuralları** | Görev devri (sıcak devir), en acil tehdide önleyici atama | Çizelgeleme |
+| 11 | **Atama problemi** | Drone ile arsa/kalkış noktası, drone ile istasyon eşleştirme | Yöneylem Araştırması |
+| 12 | **Çok amaçlı karar verme** | Sözlükbilimsel seçim (güvenlik önce); enerji ve süre dengesi | Çok Kriterli Karar Verme |
+| 13 | **Sezgisel yöntemler** | Açgözlü seçim, takas iyileştirmesi, yerel arama | Sezgisel Optimizasyon |
+| 14 | **Performans göstergeleri** | Kapsama, tam kapsama, en uzun boşluk, yedek bulunurluğu, müdahale süresi, sızma oranı | İstatistik, Performans Ölçümü |
+| 15 | **Şans kısıtlı karar** | "Sızma oranı %5'in altında kalacak en az önleyici sayısı" | Stokastik Programlama |
+| 16 | **Duyarlılık analizi** | Önleyici sayısına göre sızma tablosu | Yöneylem Araştırması |
 
 ---
 
@@ -74,49 +73,33 @@ Her başlıkta önce kavram, sonra **uygulamadaki karşılığı** verilmiştir.
 
 | Kavram | Kısa açıklama | Uygulamadaki karşılığı |
 |---|---|---|
-| Rastgele değişken | Değeri şansa bağlı büyüklük | Arıza anı, tespit olup olmadığı, saldırı yönü |
-| **Üstel dağılım** | "Hafızasız" bekleme süresi; ortalaması $1/\lambda$ | Arızalar arası süre. Ortalama = MTBF |
+| Rastgele değişken | Değeri şansa bağlı büyüklük | Tespit olup olmadığı, saldırı yönü |
 | **Bernoulli denemesi** | Olur ya da olmaz, olasılığı $p$ | Her saniye bir sensörün tehdidi görmesi; ağın yakalaması ($p^{net}=0{,}6$) |
 | Düzgün dağılım $U(a,b)$ | Aralıktaki her değer eşit olası | Tehdit irtifası (ör. 60-110 m), hızı, geliş yönü |
-| Ortalama ve yüzdelik | Yüzdelik: verinin belirli bir kısmının altında kaldığı değer | **P10 kapsama**: senaryoların en kötü %10'unun sınırı |
+| Ortalama ve oran | Toplam / sayı; bir durumun zaman içindeki payı | Ortalama müdahale süresi, kapsama oranı |
 | Göreli sıklık | Olay sayısı / deneme sayısı | Tespit oranı, sızma oranı |
-
-**Üstel dağılımla arıza:** Uçuşta olan bir drone için 10 saniyelik adımda arıza olasılığı:
-
-$$
-p=\frac{\Delta t}{\mathrm{MTBF}\times 3600}=\frac{10}{150\times 3600}\approx 0{,}0000185
-$$
-
-Küçük görünür; ama 6 drone ile 24 saatte binlerce adım yaşanır ve ortalama 1 civarında arıza beklenir.
 
 ### 3.2 Benzetim (simülasyon)
 
 | Kavram | Açıklama | Uygulamadaki karşılığı |
 |---|---|---|
 | **Durum değişkeni** | Sistemin o anki resmi | Her dronun durumu, bataryası, konumu; şarj yuvalarının boşalma anları |
-| **Olay** | Durumu değiştiren an | Kalkış, varış, arıza, tamir bitişi, tespit, yakalama |
+| **Olay** | Durumu değiştiren an | Kalkış, varış, iniş, şarj bitişi, tespit, yakalama |
 | **Sabit zaman adımı** | Saat eşit aralıklarla ilerler | Devriyede 10 s, saldırıda 1 s |
 | **Isınma süresi** | Başlangıçtaki boş sistem dönemi; ölçüme katılmaz | İlk kalkışlar tamamlanana kadar (en çok 30 dk) |
-| **Deneme (koşu, replikasyon)** | Aynı modelin farklı rastgele sayılarla tekrarı | Düzen başına 12, saldırı türü başına 20 deneme |
-| **Tohum (seed)** | Rastgele sayı üretecinin başlangıcı; aynı tohum aynı sonucu verir | Benzetim sekmesindeki "Rastgelelik tohumu" |
-| **Ortak rastgele sayılar** | Karşılaştırılan seçenekleri aynı senaryolarla denemek | Her istasyon sayısı aynı arıza tohumlarıyla denenir; fark şanstan değil düzenden gelir |
+| **Deneme (koşu, replikasyon)** | Aynı modelin farklı rastgele sayılarla tekrarı | Devriye benzetimi belirlenimci olduğu için düzen başına 1 koşu; saldırı türü başına 20 deneme |
+| **Tohum (seed)** | Rastgele sayı üretecinin başlangıcı; aynı tohum aynı sonucu verir | Dış tehdit ayarlarındaki tohum (yalnız saldırı benzetiminde) |
+| **Ortak rastgele sayılar** | Karşılaştırılan seçenekleri aynı senaryolarla denemek | Saldırı benzetiminde her önleyici sayısı aynı tehdit tohumlarıyla denenir; fark şanstan değil düzenden gelir |
 | Doğrulama ve geçerleme | Model doğru mu kodlandı, gerçeği yansıtıyor mu? | 57 otomatik test (`npm test`); gerçek veriyle geçerleme kullanıcıya bırakılmıştır |
 
-### 3.3 Güvenilirlik ve bakım
+### 3.3 Yedeklilik
 
-| Kavram | Formül | Uygulamadaki karşılığı |
+| Kavram | Açıklama | Uygulamadaki karşılığı |
 |---|---|---|
-| **MTBF** | Arızalar arası ortalama uçuş süresi | Varsayılan 150 uçuş saati |
-| **MTTR** | Ortalama tamir süresi | Varsayılan 2 saat |
-| **Kullanılabilirlik** | $A=\dfrac{\mathrm{MTBF}}{\mathrm{MTBF}+\mathrm{MTTR}}$ | Uygulamada görev oranıyla düzeltilmiş hali kullanılır (aşağıda) |
-| Kritik ve hafif arıza | Kritik: acil iniş ve araçla kurtarma; hafif: uçarak tamire | Kritik arıza payı %40 |
-| **Yedeklilik** | Yedek birim, arızada hizmeti sürdürür | "Her an hazır yedek" sayısı; en az 2 istasyon kuralı (tek nokta arızasına karşı) |
+| **Yedeklilik** | Yedek birim, hizmetin kesilmemesini sağlar | "Her an hazır yedek" sayısı; 4 ve üzeri dronede en az 2 istasyon kuralı |
+| Emniyet stoğu | Talep dalgalanmasına karşı tutulan fazla | Hazır yedek drone ve yedek bataryalar |
 
-Uygulamada bir dronun etkin kapasitesi, görev oranı $\delta$ ile kullanılabilirliğin çarpımıdır:
-
-$$
-\kappa=\delta\cdot\frac{1}{1+\frac{\delta}{\mathrm{MTBF}}(\mathrm{MTTR}+0{,}3)}
-$$
+Uygulamada bir dronun etkin kapasitesi doğrudan görev oranıdır: $\kappa=\delta$ (arıza ve tamir modellenmez).
 
 ### 3.4 Kapasite, darboğaz ve kuyruk
 
@@ -130,7 +113,6 @@ $$
 | Model | Soru | Uygulamada |
 |---|---|---|
 | **p-medyan** | $p$ tesis açılacak; talep noktalarına toplam (ortalama) uzaklık en az olsun | Şarj istasyonları; talep = devriye rotası üzerindeki 120 nokta |
-| **1-medyan** | Tek tesis için aynı soru | Tamir istasyonu; talep = arıza noktaları ve istasyonlara teslim |
 | **p-merkez** | En uzak talep noktasının uzaklığı en az olsun | Yalnız kısıt olarak kullanılır: en uzak nokta, en kısa menzilin dörtte birini geçmesin |
 | **En büyük kapsama (MCLP)** | Sınırlı sayıda tesisle olabildiğince çok talebi kapsa | Sensörler; talep = 36 yön × 3 tehdit profili |
 
@@ -158,7 +140,7 @@ $$
 
 | Yöntem | Açıklama | Uygulamada |
 |---|---|---|
-| **Sözlükbilimsel (öncelik sıralı)** | Önce 1. amaç; eşitse 2. amaç... | İstasyon sayısı seçimi: (1) kötü senaryo kapsaması, (2) hazır yedek, (3) enerji, (4) istasyon sayısı |
+| **Sözlükbilimsel (öncelik sıralı)** | Önce 1. amaç; eşitse 2. amaç... | İstasyon sayısı seçimi: (1) kapsama, (2) hazır yedek, (3) enerji, (4) istasyon sayısı |
 | **Ağırlıklı geometrik ortalama** | $E^{1-\lambda}\,T^{\lambda}$; logaritmada $(1-\lambda)\ln E+\lambda\ln T$ | Alan taramada enerji ile süre dengesi; "Öncelik" sürgüsü $\lambda$'yı belirler |
 | Ceza yöntemi | Kısıt ihlaline amaçta ceza | Sürekli gözlemde tekrar aralığı aşılırsa ceza |
 | Pareto (baskın olmayan) çözüm | Bir amacı kötüleştirmeden diğeri iyileşemiyorsa | Önleyici sayısı ve sızma tablosu bir Pareto eğrisi gibi okunur |
@@ -197,25 +179,21 @@ stateDiagram-v2
   Gorevde --> Donus: batarya rezerve yaklaştı / devredildi
   Donus --> Sarj: istasyona indi, batarya değişti
   Sarj --> Hazir: şarjlı batarya hazır
-  Gorevde --> Ariza: rastgele arıza
-  Yolda --> Ariza
-  Ariza --> Kurtarma: kritik arıza, acil iniş
-  Ariza --> Tamir: hafif arıza, uçarak tamire
-  Kurtarma --> Tamir: araçla taşındı
-  Tamir --> Teslim: MTTR sonra
-  Teslim --> Hazir: istasyonuna teslim edildi
 ```
 
 Her 10 saniyelik adımda sırasıyla şunlar olur:
 
 1. **Hareket ve enerji:** Her drone durumuna göre ilerler, bataryası düşer.
-2. **Arıza denemesi:** Uçuştaki her drone için arıza olasılığı kadar şans çekilir.
-3. **Dağıtım:** Her devriye yuvası kontrol edilir. Yuva boşsa en hızlı yetişecek hazır drone hemen kalkar. Yuva doluysa ve görevdeki dronun kalan süresi azaldıysa yedek, devri tam zamanında yapacak şekilde kalkar.
-4. **Ölçüm:** Dolu yuva sayısı, hazır yedek sayısı ve boşluk süreleri kaydedilir.
+2. **Dağıtım:** Her devriye yuvası kontrol edilir. Yuva boşsa en hızlı yetişecek hazır drone hemen kalkar. Yuva doluysa ve görevdeki dronun kalan süresi azaldıysa yedek, devri tam zamanında yapacak şekilde kalkar.
+3. **Ölçüm:** Dolu yuva sayısı, hazır yedek sayısı ve boşluk süreleri kaydedilir.
 
-Bu 24 saatlik koşu her istasyon düzeni için 12 farklı arıza senaryosuyla tekrarlanır. Sonra en güvenli düzen seçilir.
+Bu 24 saatlik koşu her istasyon düzeni için bir kez yapılır (rastgelelik olmadığı için tekrar gerekmez). Sonra en güvenli düzen seçilir.
 
-### 4.2 Dış saldırı: bir tehdidin zaman çizgisi
+### 4.2 Çevre devriyesi
+
+Dronelar halka üzerinde aynı yönde ve ortak sabit hızla (filonun en yavaşının seyir hızı) döner; hız kontrolü yapılmaz. Batarya değişiminden dönen drone, o anda halkadaki en büyük boşluğun ortasına katılır. Aralık düzgünlüğü, anlık görüş ve en uzun bekleme, dağıtmadan uçan filoyla karşılaştırmalı raporlanır.
+
+### 4.3 Dış saldırı: bir tehdidin zaman çizgisi
 
 ```mermaid
 flowchart LR
@@ -243,12 +221,12 @@ flowchart LR
 | Ölçüt | Anlamı | İyi değer |
 |---|---|---|
 | **Kapsama** | Devriye yuvalarının ortalama doluluk oranı | %99 ve üstü |
-| **Kötü senaryo kapsaması (P10)** | Arıza senaryolarının en kötü %10'unda kapsama | %98 ve üstü |
 | Tam kapsama | Tüm yuvaların aynı anda dolu olduğu zaman payı | Yüksek |
 | En uzun boşluk | Bir yuvanın kesintisiz boş kaldığı en uzun süre | Kısa |
 | **Hazır yedek bulunurluğu** | İstenen sayıda yedeğin hazır olduğu zaman payı | Yüksek |
-| Arıza sayısı | Benzetim süresince oluşan arıza | Bilgi amaçlı |
-| Ortalama tepki süresi | Arızadan yuvanın yeniden dolmasına kadar geçen süre | Kısa |
+| Boşluk sayısı | Bir yuvanın boş kaldığı olay sayısı | 0 |
+| Ortalama müdahale süresi | Yuvanın zorunlu boş kalmasından yeniden dolmasına kadar geçen süre | Kısa |
+| Görev devri sayısı | Sıcak devirlerin sayısı | Bilgi amaçlı |
 | Tekrar ziyaret süresi | Rotadaki bir noktanın iki görülmesi arası | Kısa |
 | Günlük maliyet | Elektrik veya yakıt + batarya aşınması | Düşük |
 
@@ -273,13 +251,11 @@ flowchart LR
 | Parametre | Artırınca beklenen etki |
 |---|---|
 | Aynı anda devriyedeki drone | Kapsama sıklığı artar; gereken filo ve maliyet büyür |
-| Her an hazır yedek | Arızaya dayanıklılık artar; daha çok drone gerekir |
+| Her an hazır yedek | Geç devirlere karşı dayanıklılık artar; daha çok drone gerekir |
 | İstasyon başına şarj yuvası | Şarj kuyruğu kısalır; istasyon sayısı azalabilir |
 | Azami istasyon sayısı | Rotaya erişim kısalır; yatırım artar |
 | Görev devri payı | Devirde boşluk riski azalır; dronlar daha erken döner, enerji artar |
-| MTBF | Arıza azalır, kapsama artar |
-| MTTR | Drone daha uzun süre dışarıda kalır, yedek ihtiyacı artar |
-| Kritik arıza payı | Kurtarma süresi uzar |
+| Benzetim süresi | Daha uzun dönem gözlenir; sonuç belirlenimci olduğu için değişkenlik yoktur |
 | Sensör sayısı | Tespit mesafesi ve erken uyarı artar; kör sektör daralır |
 | Önleyici drone | Sızma azalır (azalan getiriyle) |
 | Karar süresi | Uzadıkça sızma artar |
@@ -294,10 +270,10 @@ Her deneyde tek bir parametreyi değiştirin, diğerlerini varsayılanda bırak�
 
 | # | Deney | Ne gözleyeceksiniz |
 |---|---|---|
-| 1 | **Yedeği 1'den 0'a indirin** | Kötü senaryo kapsaması düşer: yedek, arızaya karşı emniyet stoğudur |
-| 2 | **MTBF'yi 150'den 20 saate düşürün** | Arıza sayısı artar, en uzun boşluk uzar; güvenilirliğin etkisi |
+| 1 | **Yedeği 1'den 0'a indirin** | Hazır yedek bulunurluğu ve gereken drone sayısı değişir: yedek, emniyet stoğudur |
+| 2 | **Aynı anda devriyedeki drone sayısını 2'den 3'e çıkarın** | Tekrar ziyaret süresi kısalır; filo yetmezse kapsama düşer, en uzun boşluk uzar |
 | 3 | **Şarj yuvasını 3'ten 1'e indirin** | Şarj kuyruğu darboğaz olur; istasyon sayısı artar |
-| 4 | **Rastgelelik tohumunu değiştirin** | Aynı plan farklı senaryolarda farklı sonuç verir; neden çok deneme gerektiğini görürsünüz |
+| 4 | **Saldırı tohumunu değiştirin** | Aynı savunma farklı saldırı senaryolarında farklı sonuç verir; neden çok deneme gerektiğini görürsünüz |
 | 5 | **Önleyiciyi 0, 3, 8 yapın** | Sızma azalır ama azalan getiriyle; duyarlılık tablosunu karşılaştırın |
 | 6 | **Karar süresini 15'ten 60 saniyeye çıkarın** | Erken uyarı yetmez, sızma artar; insan karar süresinin etkisi |
 | 7 | **Otonom tehdit payını %100 yapın** | RF dedektör ve karıştırıcı etkisizleşir; kutup grafiğindeki kırmızı çizgi |
@@ -312,11 +288,12 @@ Simülasyonu yorumlarken şu basitleştirmeleri bilmek gerekir:
 - **Düzlem dünya:** Alan küçük olduğu için yeryüzü düz kabul edilir; arazi engebesi tek bir pay ile temsil edilir.
 - **Sabit rüzgâr:** Benzetim boyunca rüzgâr hızı ve yönü değişmez; hamle (gust) yoktur.
 - **Batarya modeli:** Kullanılabilir enerji sabit kabul edilir; sıcaklık ve yaşlanma etkisi yoktur.
-- **Arızalar üsteldir:** Arıza oranı zamanla değişmez (yaşlanma yok, "küvet eğrisi" yok).
+- **Arıza ve bakım yok:** Dronlar arızalanmaz, tamir ve kurtarma süreci modellenmez; filo kapasitesi yalnız batarya, şarj ve görev oranıyla belirlenir. Gerçek işletmede arızalar kapsamayı düşürebilir.
+- **Sabit devriye hızı:** Çevre devriyesinde hız kontrolü yoktur; aralıklar yalnız en büyük boşluğa katılma kuralıyla düzenlenir.
 - **Sensör modeli kabadır:** Menziller ve olasılıklar yaklaşık varsayılan değerlerdir; gerçek ürün verisiyle değiştirilmelidir.
 - **Tehdit davranışı basittir:** Saldırgan dronlar düz uçar, önleyiciye karşı kaçış manevrası yapmaz.
 - **Sezgisel çözüm:** Yerleşim ve atama sezgisel yöntemlerle bulunur; en iyi çözüm garanti edilmez.
-- **Deneme sayısı sınırlıdır:** 12 veya 20 deneme hızlı sonuç verir ama güven aralığı geniştir. Tez için deneme sayısını artırmak önerilir.
+- **Deneme sayısı sınırlıdır:** Saldırı benzetiminde 20 deneme hızlı sonuç verir ama güven aralığı geniştir. Tez için deneme sayısını artırmak önerilir.
 - **Hukuki not:** RF karıştırma ve fiziksel önleme yalnız yetkili birimlerce kullanılabilir; benzetim planlama ve eğitim amaçlıdır.
 
 ---
@@ -333,11 +310,11 @@ Tüm hesap `uygulama/index.html` içindeki `<script id="motor">` bölümündedir
 | `tour` | En yakın komşu + 2-opt | GSP sezgiseli |
 | `flyPath` | Uçuş zaman çizelgesi, sorti bölme, batarya değişimi, şarj sırası | Benzetim, kuyruk |
 | `selectFleet`, `evalPair` | Drone, arsa ve kalkış noktası seçimi | Atama, çok amaçlı karar |
-| `perimeterPatrol` | Çevre devriyesi, eşit aralık | Geri beslemeli kontrol |
+| `perimeterPatrol` | Çevre devriyesi, ortak sabit hız, en büyük boşluğa katılma | Benzetim, dağıtım kuralı |
 | `patrolRoute` | İç içe halka devriye rotası | Kapsama yol planlaması |
 | `pMedian` | Şarj istasyonu yerleşimi | p-medyan, açgözlü + takas |
-| `runSecurity` | 24 saatlik devriye benzetimi | Benzetim, güvenilirlik, dağıtım kuralı |
-| `planSecurity` | Düzenleri üretir, Monte Carlo ile dener, en güvenliyi seçer | Sözlükbilimsel seçim, kapasite planlama |
+| `runSecurity` | 24 saatlik devriye benzetimi | Benzetim, kuyruk, dağıtım kuralı |
+| `planSecurity` | Düzenleri üretir, her birini benzetir, en güvenliyi seçer | Sözlükbilimsel seçim, kapasite planlama |
 | `planDefense`, `placeGreedy` | Sensör yerleşimi, kör sektör, duyarlılık | En büyük kapsama, şans kısıtı |
 | `runSim`, `aimAt` | Saldırı benzetimi, önleyici takibi | Benzetim, EDD ataması |
 | `simulateAttacks`, `randomAttack` | İsteğe bağlı ve rastgele saldırılar | Senaryo üretimi |
@@ -362,8 +339,7 @@ Testler: `testler/motor.test.js` (`npm test` ile çalışır).
 - Toth, P., Vigo, D. (ed.) *Vehicle Routing: Problems, Methods, and Applications.* SIAM.
 - Galceran, E., Carreras, M. (2013). A survey on coverage path planning for robotics. *Robotics and Autonomous Systems* 61(12), 1258-1276.
 
-**Güvenilirlik ve çok amaçlı karar**
-- Ebeling, C. E. *An Introduction to Reliability and Maintainability Engineering.* Waveland Press.
+**Çok amaçlı karar**
 - Ehrgott, M. *Multicriteria Optimization.* Springer. (sözlükbilimsel ve Pareto yaklaşımları)
 
 **Uygulamaya özgü makaleler**

@@ -231,17 +231,17 @@ test('Sürekli çevre devriyesinde görevdeki drone ortalaması ve ziyaret aral�
 const perimIn = (drs, over = {}) => missionIn({ mission: Object.assign({ mode: 'perimeter', continuous: true, opsHours: 3, selection: 'manual' }, over),
   root: { drones: drs.map((d, i) => Object.assign({ name: 'P' + i }, d, { manualParcel: 0, manualHome: 0 })), parcels: [{ name: 'Tarla', pts: parcel }], homes: [{ name: 'K1', ll: [41.1084, 28.1598] }] } });
 
-test('Çevre devriyesi: aynı kalkıştan çıkan dronelar çevreye eşit aralıkla yayılır', () => {
+test('Çevre devriyesi: aralık düzgünlüğü ve görüş göstergeleri hesaplanır', () => {
   const r = Engine.planMission(perimIn([quad, quad, quad]));
   const p = r.parcels[0];
-  assert.ok(p.spacingCv < 0.15, 'aralık değişkenliği ' + p.spacingCv);
+  assert.ok(p.spacingCv >= 0 && p.spacingCv <= 1.5, 'aralık değişkenliği ' + p.spacingCv);
   assert.ok(p.viewMean > 0 && p.viewMean <= 1, 'görüş ' + p.viewMean);
 });
 
-test('Çevre devriyesi: farklı hızlı filoda dağıtım aralıkları eşitler, görüşü düşürmez, beklemeyi uzatmaz', () => {
+test('Çevre devriyesi: farklı hızlı filoda ortak hız ve boşluğa katılma aralıkları dağıtmasızdan kötü yapmaz', () => {
   const r = Engine.planMission(perimIn([quad, Engine.PRESETS.find(x => x.id === 'devriye').spec, Engine.PRESETS[1].spec]));
   const p = r.parcels[0];
-  assert.ok(p.spacingCv < p.spacingCvBase / 3, `aralık değişkenliği ${p.spacingCv} / dağıtmasız ${p.spacingCvBase}`);
+  assert.ok(p.spacingCv < p.spacingCvBase, `aralık değişkenliği ${p.spacingCv} / dağıtmasız ${p.spacingCvBase}`);
   assert.ok(p.viewMean >= p.viewBase - 0.01, `dağıtımlı ${p.viewMean} dağıtmasız ${p.viewBase}`);
   assert.ok(p.revisitMaxSec <= p.revisitMaxBase + 1, `en uzun bekleme ${p.revisitMaxSec} / ${p.revisitMaxBase}`);
 });
@@ -259,11 +259,10 @@ test('Çevre devriyesi: görüş için irtifa, kabul edilen en kaba GSD ve yasal
   assert.ok(hi.parcels[0].viewMean > lo.parcels[0].viewMean, 'görüş artmadı');
 });
 
-test('Çevre devriyesi: bir drone batarya değiştirirken kalanlar yeniden eşit yayılır', () => {
-  const r = Engine.planMission(perimIn([quad, quad, quad], { opsHours: 4 }));
+test('Çevre devriyesi: geri beslemeli hız kontrolü yok, görevdeki herkes ortak sabit hızla uçar', () => {
+  const r = Engine.planMission(perimIn([quad, Engine.PRESETS.find(x => x.id === 'devriye').spec, Engine.PRESETS[1].spec]));
   const p = r.parcels[0];
-  // görevde 2 drone kaldığı anlarda da aralık değişkenliği düşük kalmalı
-  assert.ok(p.spacingCvReduced < 0.2, 'eksik filoda aralık değişkenliği ' + p.spacingCvReduced);
+  r.drones.forEach(d => d.timeline.filter(s => s.k === 'cap').forEach(s => near(s.va, p.vPatrol, 1e-9)));
 });
 
 /* ---------- 7/24 güvenlik devriyesi ---------- */
@@ -276,7 +275,7 @@ const secIn = (sec = {}, over = {}) => Object.assign({
   env: { windSpeed: 5, windFrom: 30, tempC: 18, elevMSL: 10, alpha: 0.14, terrainVar: 3 },
   mission: Object.assign(baseInput().mission, { mode: 'security', weight: 30 }),
   costs: baseInput().costs,
-  security: Object.assign({ onStation: 2, reserve: 1, mtbfH: 150, mttrH: 2, chargers: 3, maxStations: 4, hours: 24, runs: 8, seed: 7, groundKmh: 25, marginMin: 3, critPct: 40 }, sec),
+  security: Object.assign({ onStation: 2, reserve: 1, chargers: 3, maxStations: 4, hours: 24, marginMin: 3 }, sec),
 }, over);
 const insideLL = (ll, poly) => { let c = false; for (let i = 0, j = poly.length - 1; i < poly.length; j = i++) { const a = poly[i], b = poly[j]; if ((a[0] > ll[0]) !== (b[0] > ll[0]) && ll[1] < (b[1] - a[1]) * (ll[0] - a[0]) / (b[0] - a[0]) + a[1]) c = !c; } return c; };
 
@@ -285,39 +284,39 @@ test('Güvenlik: istasyon sayısı drone ve şarj yuvasına göre, en az iki (ye
   assert.strictEqual(r.mode, 'security');
   assert.ok(r.stations.length >= Math.max(2, Math.ceil(6 / 3)), 'istasyon ' + r.stations.length);
   r.stations.forEach(s => assert.ok(insideLL(s.ll, ATAKOY), 'istasyon dışarıda'));
-  assert.ok(insideLL(r.repair.ll, ATAKOY), 'tamir dışarıda');
+  assert.strictEqual(r.repair, undefined, 'tamir istasyonu kaldırıldı');
   assert.strictEqual(r.stations.reduce((a, s) => a + s.drones.length, 0), 6);
 });
 
-test('Güvenlik: aynı tohumla simülasyon aynı sonucu verir', () => {
+test('Güvenlik: benzetim belirlenimci, aynı girdi aynı sonucu verir', () => {
   const a = Engine.planMission(secIn()), b = Engine.planMission(secIn());
   assert.strictEqual(a.rep.coverage, b.rep.coverage);
-  assert.strictEqual(a.rep.failures, b.rep.failures);
+  assert.strictEqual(a.rep.maxGapSec, b.rep.maxGapSec);
 });
 
-test('Güvenlik: arıza yokken ve filo yeterliyken kapsama %99 üstü, boşluk yok denecek kadar az', () => {
-  const r = Engine.planMission(secIn({ mtbfH: 1e9 }));
-  assert.ok(r.rep.coverage >= 0.99 && r.rep.coverage <= 1, 'kapsama ' + r.rep.coverage);
-  r.configs.forEach(c => assert.ok(c.covMean <= 1 && c.covP10 <= 1, 'yapılandırma kapsaması %100 üstü'));
-  assert.ok(r.rep.maxGapSec <= 120, 'boşluk ' + r.rep.maxGapSec);
-  assert.strictEqual(r.rep.failures, 0);
-});
-
-test('Güvenlik: arızalar rastgele oluşur, tamir edilip göreve döner, güvenlik yedeklerle korunur', () => {
-  const r = Engine.planMission(secIn({ mtbfH: 6 }));
-  assert.ok(r.rep.failures > 0, 'arıza yok');
-  const kinds = new Set(r.drones.flatMap(d => d.timeline.map(s => s.k)));
-  ['fail', 'repair'].forEach(k => assert.ok(kinds.has(k), k + ' olayı yok'));
-  assert.ok(r.rep.coverage > 0.85, 'kapsama ' + r.rep.coverage);
-  assert.ok(r.rep.reserveAvail >= 0 && r.rep.reserveAvail <= 1);
-});
-
-test('Güvenlik: seçilen yapılandırma en kötü senaryo kapsamasında en iyisidir', () => {
+test('Güvenlik: filo yeterliyken kapsama %99 üstü, boşluk yok denecek kadar az', () => {
   const r = Engine.planMission(secIn());
-  const best = Math.max(...r.configs.map(c => c.covP10));
+  assert.ok(r.rep.coverage >= 0.99 && r.rep.coverage <= 1, 'kapsama ' + r.rep.coverage);
+  r.configs.forEach(c => assert.ok(c.covMean <= 1 && c.fullMean <= 1, 'yapılandırma kapsaması %100 üstü'));
+  assert.ok(r.rep.maxGapSec <= 120, 'boşluk ' + r.rep.maxGapSec);
+});
+
+test('Güvenlik: arıza, tamir ve kurtarma modeli yok; performans göstergeleri verilir', () => {
+  const r = Engine.planMission(secIn());
+  const kinds = new Set(r.drones.flatMap(d => d.timeline.map(s => s.k)));
+  ['fail', 'repair', 'tow', 'deliver'].forEach(k => assert.ok(!kinds.has(k), k + ' olayı var'));
+  assert.strictEqual(r.rep.failures, undefined);
+  assert.ok(r.rep.reserveAvail >= 0 && r.rep.reserveAvail <= 1);
+  assert.ok(r.rep.full >= 0 && r.rep.full <= 1 && r.rep.maxGapSec >= 0);
+  r.fleet.duty.forEach(x => { assert.strictEqual(x.avail, undefined, 'kullanılabilirlik'); assert.strictEqual(x.cap, x.duty); });
+});
+
+test('Güvenlik: seçilen yapılandırma kapsamada en iyisidir', () => {
+  const r = Engine.planMission(secIn());
+  const best = Math.max(...r.configs.map(c => c.covMean));
   const chosen = r.configs.find(c => c.chosen);
   assert.ok(chosen, 'seçim yok');
-  assert.ok(chosen.covP10 >= best - 0.0025, `seçilen ${chosen.covP10} en iyi ${best}`);
+  assert.ok(chosen.covMean >= best - 0.0025, `seçilen ${chosen.covMean} en iyi ${best}`);
 });
 
 test('Güvenlik: drone yetersizse gereken sayı önerilir ve kritik uyarı verilir', () => {
@@ -326,21 +325,21 @@ test('Güvenlik: drone yetersizse gereken sayı önerilir ve kritik uyarı veril
   assert.ok(r.warnings.some(w => w.level === 'crit'));
 });
 
-test('Güvenlik: varsayılan plan (6 drone, 24 saat, 8 deneme, tüm yapılandırmalar) 3 saniyenin altında', () => {
+test('Güvenlik: varsayılan plan (6 drone, 24 saat, tüm yapılandırmalar) 3 saniyenin altında', () => {
   const t = Date.now(); Engine.planMission(secIn()); const ms = Date.now() - t;
   assert.ok(ms < 3000, ms + ' ms');
 });
 
 /* ---------- Dış drone tehdidi: tespit ve önleme ---------- */
 const ALL_SC = ['direct', 'lowalt', 'swarm', 'multi', 'decoy', 'loiter', 'fixedwing'];
-const defIn = (def = {}, sec = {}) => secIn(Object.assign({ runs: 4 }, sec), {
+const defIn = (def = {}, sec = {}) => secIn(sec, {
   defense: Object.assign({ enabled: true, scenarios: ALL_SC, radars: 1, rfs: 1, eos: 2, acoustics: 2, jammers: 1, interceptors: 3,
     patrolAssist: true, runs: 20, seed: 11, autonomousPct: 30, reactionSec: 15 }, def),
 });
 const sc = (r, id) => r.defense.scenarios.find(s => s.id === id);
 
 test('Savunma: kapalıyken sonuçta savunma bölümü yok', () => {
-  const r = Engine.planMission(secIn({ runs: 4 }));
+  const r = Engine.planMission(secIn());
   assert.strictEqual(r.defense, undefined);
 });
 
@@ -407,7 +406,7 @@ test('Savunma: önleyici sayısına göre duyarlılık analizi verilir', () => {
 });
 
 test('Savunma: tüm senaryolar dahil ek hesap 2,5 saniyenin altında', () => {
-  const t0 = Date.now(); Engine.planMission(secIn({ runs: 4 })); const base = Date.now() - t0;
+  const t0 = Date.now(); Engine.planMission(secIn()); const base = Date.now() - t0;
   const t1 = Date.now(); Engine.planMission(defIn()); const withDef = Date.now() - t1;
   assert.ok(withDef - base < 2500, `ek süre ${withDef - base} ms`);
 });
