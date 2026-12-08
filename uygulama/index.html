@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://unpkg.com 'sha256-jxY6GQrVSaUloKs4hhByTNxELysv1UUQhneMJJPTZa4=' 'sha256-lxl/lVgKv0gtzYg7Olx4c8kDk6Uyid9/6w4drbvBq80='; style-src 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com https://unpkg.com; img-src data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org; connect-src 'none'; worker-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://unpkg.com 'sha256-IOXsYNb8bYugWkTuiTv+MT7v0RZS/BkWCMIxzHsbBPU=' 'sha256-mjUaKXNegz3ZEeyjMTY23oOGuhxNZ0lJcousJ8UG9rc='; style-src 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com https://unpkg.com; img-src data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org; connect-src 'none'; worker-src blob:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Nöbetçi Rota Planlayıcı</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -406,6 +406,9 @@ details.method li { margin: 5px 0; }
 .thr, .intc { position: relative; width: 24px; height: 24px; border-radius: 50%; display: grid; place-items: center; color: #fff; font-size: 14px; box-shadow: 0 2px 8px rgba(0,0,0,.5); }
 .thr { background: #e5483f; border: 2px solid #fff; }
 .thr.decoy { background: #f08a5d; }
+.thr.boat { background: #c2410c; border-radius: 6px; }
+.thr.human { background: #a21caf; }
+.sea-tag { white-space: nowrap; font: 600 11px/1 var(--font-num); color: #cfe6ff; background: rgba(10, 30, 50, .75); padding: 4px 6px; border-radius: 4px; transform: translate(-50%, -50%); display: inline-block; }
 .thr.gone { background: #6b6f6d; opacity: .7; }
 .thr.hit { background: #b0201a; outline: 3px solid rgba(239,97,88,.6); }
 .intc { width: 22px; height: 22px; background: #f4f6f4; color: #1b1b1b; border: 2px solid #1b1b1b; font-size: 13px; }
@@ -559,13 +562,13 @@ details.method li { margin: 5px 0; }
           <h2>Benzetim</h2>
           <div class="fields" id="secSimFields"></div>
           <h2>Dış drone tehdidi</h2>
-          <label class="check"><input type="checkbox" id="defOn"> <span>Alana dışarıdan bir veya birden fazla drone ile saldırı senaryolarını benzet; tespit ve önlemeyi planla</span></label>
+          <label class="check"><input type="checkbox" id="defOn"> <span>Alana dışarıdan drone, deniz yoluyla tekne veya kara yoluyla insan ile yaklaşma senaryolarını benzet; tespit ve takibi planla</span></label>
           <div id="defBox">
             <p class="lead" style="margin-top:8px">Senaryolar kamuya açık karşı-İHA literatüründeki genel tehdit sınıflarıdır. Sensör ve etkisizleştirme değerleri yaklaşık varsayılandır; kendi sistemlerinizin verileriyle değiştirin. Karıştırma ve önleme araçları yalnız yetkili güvenlik birimlerince kullanılabilir.</p>
             <div class="field wide"><label>Benzetilecek saldırı senaryoları</label><div class="chips" id="defScen"></div></div>
             <h3 class="subh">Tespit katmanı (sensör sayısı)</h3>
             <div class="fields" id="defSensFields"></div>
-            <h3 class="subh">Önleme katmanı</h3>
+            <h3 class="subh">Takip ve önleme katmanı</h3>
             <label class="check"><input type="checkbox" id="defPatrol"> <span>Doğrulanan ize en yakın devriye drone'unu görsel tanımlama için yönlendir</span></label>
             <div class="fields" id="defEffFields" style="margin-top:10px"></div>
             <h3 class="subh">Varsayımlar</h3>
@@ -1967,24 +1970,42 @@ const Engine = (() => {
      Senaryo tipleri kamuya açık karşı-İHA literatüründeki genel tehdit sınıflarıdır; saldırgan dronlar yalnız yön, irtifa,
      hız, sayı ve radyo yayını gibi genel özelliklerle modellenir. Sensör katmanları (radar, RF, EO/IR, akustik, devriye
      kamerası) olasılıklı tespit yapar; iz, doğrulama ve sınıflandırma aşamalarından sonra angajman kuralı gereği müdahale
-     başlar. Varsayılan menziller derleme kaynaklarındaki kaba aralıklardır ve gerçek ürün verisiyle değiştirilmelidir. */
-  const DEF_DEFAULTS = { enabled: false, scenarios: ['direct', 'lowalt', 'swarm', 'multi', 'decoy', 'loiter', 'fixedwing'],
+     başlar. Takip dronları tehdidi etkisizleştirmez: tespit edilen tehdide kalkar, yetişir ve tehdit bitene kadar peşinden
+     ayrılmadan izler (konum bildirimi ve görsel tanımlama). Etkisizleştirme yalnız RF karıştırıcıyla yapılır. Varsayılan menziller derleme kaynaklarındaki kaba aralıklardır ve gerçek ürün verisiyle değiştirilmelidir. */
+  const DEF_DEFAULTS = { enabled: false, scenarios: ['direct', 'lowalt', 'swarm', 'multi', 'decoy', 'loiter', 'fixedwing', 'boat', 'intruder', 'combined'],
+    seaBearing: 165, seaWidth: 130,
     radars: 1, rfs: 1, eos: 2, acoustics: 2, jammers: 1, interceptors: 3, patrolAssist: true, runs: 30, seed: 11,
     autonomousPct: 30, reactionSec: 15, radarKm: 1.5, rfKm: 2.0, eoKm: 0.8, acousticM: 250, jamKm: 1.0,
-    interceptorMs: 25, pkNet: 0.6, pkJam: 0.7, radarTracks: 6 };
+    interceptorMs: 25, pkJam: 0.7, radarTracks: 6 };
+  const FOLLOW_M = 30, CONTACT_M = 60; // takip mesafesi ve temas sınırı
   const THREAT_SCENARIOS = {
     direct: { name: 'Tekil doğrudan yaklaşma', desc: 'Tek çok rotorlu drone rastgele bir yönden sabit irtifada korunan noktaya düz uçar.' },
     lowalt: { name: 'Alçak irtifadan sızma', desc: '15-30 m irtifada yaklaşır; radar yer yansımasında menzil kaybeder, kameranın görüş hattı kısalır.' },
-    swarm: { name: 'Sürü (doygunluk) saldırısı', desc: '6-10 drone aynı sektörden aynı anda gelir; radar iz kapasitesi ve önleyici sayısı zorlanır.' },
+    swarm: { name: 'Sürü (doygunluk) saldırısı', desc: '6-10 drone aynı sektörden aynı anda gelir; radar iz kapasitesi ve takip drone sayısı zorlanır.' },
     multi: { name: 'Çok yönlü eş zamanlı saldırı', desc: 'Üç drone yaklaşık 120 derece ayrı yönlerden aynı anda yaklaşır; tepki kaynakları bölünür.' },
     decoy: { name: 'Yem ve asıl saldırı', desc: 'RF yayan iki yem drone bir yönden dikkat çeker; 60-90 sn sonra karşı yönden alçak ve otonom asıl drone gelir.' },
     loiter: { name: 'Keşif, bekleme ve dalış', desc: 'Sınırın 300 m dışında iki dakika bekleyip gözetler, sonra hedefe dalar.' },
     fixedwing: { name: 'Hızlı sabit kanat', desc: '25-35 m/s hızla, 80-120 m irtifada gelir; erken uyarı süresi kısalır.' },
+    boat: { name: 'Deniz yoluyla tekne', kind: 'boat', desc: 'Bir veya iki sürat teknesi deniz sektöründen 8-15 m/s hızla kıyıya yaklaşır ve alana çıkış yapmaya çalışır. Radyo bağlantısı yoktur; RF dedektör ve karıştırıcı etkisizdir.' },
+    intruder: { name: 'Kara yoluyla insan sızması', kind: 'human', desc: 'Bir ile üç kişi kara tarafından yürüyerek veya koşarak sınıra yaklaşır ve korunan noktaya gitmeye çalışır. Radar ve kamera menzili kısalır, akustik sensör duymaz.' },
+    combined: { name: 'Karma saldırı (drone, tekne, insan)', kind: 'mixed', desc: 'Aynı anda bir drone havadan, bir tekne denizden ve iki kişi karadan yaklaşır; takip dronları üç türe bölünür.' },
   };
-  const SENSOR_P = { radar: 0.7, rf: 0.85, eo: 0.5, acoustic: 0.5, patrol: 0.5 };
-  const SENSOR_NAME = { radar: 'radar', rf: 'RF dedektör', eo: 'EO/IR kamera', acoustic: 'akustik sensör', patrol: 'devriye kamerası' };
+  const KIND_NAME = { drone: 'drone', boat: 'tekne', human: 'kişi' };
+  const SENSOR_P = { radar: 0.7, rf: 0.85, eo: 0.5, acoustic: 0.5, patrol: 0.5, tracker: 1 };
+  const SENSOR_NAME = { radar: 'radar', rf: 'RF dedektör', eo: 'EO/IR kamera', acoustic: 'akustik sensör', patrol: 'devriye kamerası', tracker: 'takip drone kamerası' };
 
-  const defEffR = (DF) => (type, alt, auto, fixed) => {
+  const defEffR = (DF) => (type, alt, auto, fixed, kind) => {
+    if (kind === 'boat') { // yüzey hedefi: radar ve kamera iyi görür, motor sesi duyulur, radyo yok
+      if (type === 'radar') return DF.radarKm * 1000 * 1.1;
+      if (type === 'eo') return DF.eoKm * 1000 * 1.3;
+      if (type === 'acoustic') return DF.acousticM * 2;
+      return 0;
+    }
+    if (kind === 'human') { // yerdeki insan: radarda yer yansıması, kamerada küçük hedef, ses yok, radyo yok
+      if (type === 'radar') return DF.radarKm * 1000 * 0.3;
+      if (type === 'eo') return DF.eoKm * 1000 * 0.5;
+      return 0;
+    }
     if (type === 'radar') return DF.radarKm * 1000 * (alt < 35 ? 0.6 : 1) * (fixed ? 1.4 : 1);
     if (type === 'rf') return auto ? 0 : DF.rfKm * 1000;
     if (type === 'eo') return DF.eoKm * 1000 * (alt < 35 ? 0.8 : 1) * (fixed ? 1.2 : 1);
@@ -2016,15 +2037,36 @@ const Engine = (() => {
     const cnt = Number.isFinite(opt.count) && opt.count >= 1 ? clamp(Math.round(opt.count), 1, 20) : 0;
     const tag = opt.tag ? opt.tag + ' ' : '';
     let n = 0;
+    // Deniz sektörü: tekneler yalnız buradan, insanlar yalnız kara tarafından gelir
+    const seaC = DF.seaBearing, seaH = clamp(DF.seaWidth, 10, 300) / 2;
+    const off = (b) => ((b - seaC + 540) % 360) - 180;
+    const toSea = (b) => (Math.abs(off(b)) <= seaH ? b : seaC + clamp(off(b), -seaH + 5, seaH - 5));
+    const toLand = (b) => (Math.abs(off(b)) > seaH ? b : seaC + (off(b) >= 0 ? seaH + 10 : -seaH - 10));
+    const seaRnd = () => seaC + U(rnd, -seaH, seaH), landRnd = () => seaC + seaH + rnd() * (360 - 2 * seaH);
+    // kıyı noktası: tekneden hedefe giden doğrunun alan sınırını ilk kestiği yer
+    const shoreOf = (a, b) => {
+      let best = null, bt = Infinity;
+      for (let i = 0; i < poly.length; i++) {
+        const p = poly[i], q = poly[(i + 1) % poly.length];
+        const r = [b[0] - a[0], b[1] - a[1]], s2 = [q[0] - p[0], q[1] - p[1]], den = r[0] * s2[1] - r[1] * s2[0];
+        if (Math.abs(den) < 1e-9) continue;
+        const tt = ((p[0] - a[0]) * s2[1] - (p[1] - a[1]) * s2[0]) / den, u = ((p[0] - a[0]) * r[1] - (p[1] - a[1]) * r[0]) / den;
+        if (tt >= 0 && tt <= 1 && u >= 0 && u <= 1 && tt < bt) { bt = tt; best = [a[0] + r[0] * tt, a[1] + r[1] * tt]; }
+      }
+      return best || b;
+    };
     const mk = (bear, o) => {
-      const r = bear * DR, dir = [Math.sin(r), Math.cos(r)], perp = [dir[1], -dir[0]], lat = o.lat || 0;
-      const spawn = [C[0] + dir[0] * spawnR + perp[0] * lat, C[1] + dir[1] * spawnR + perp[1] * lat];
+      const kind = o.kind || 'drone';
+      const r = bear * DR, dir = [Math.sin(r), Math.cos(r)], perp = [dir[1], -dir[0]], lat = o.lat || 0, R0 = o.spawnD || spawnR;
+      const spawn = [C[0] + dir[0] * R0 + perp[0] * lat, C[1] + dir[1] * R0 + perp[1] * lat];
       const tgt = assets[Math.floor(rnd() * assets.length)];
-      const auto = o.auto !== undefined ? o.auto : force !== undefined ? force : rnd() < ap;
+      const auto = kind !== 'drone' ? true : o.auto !== undefined ? o.auto : force !== undefined ? force : rnd() < ap;
       n++;
-      return Object.assign({ name: tag + (o.decoy ? 'Yem-' : 'Tehdit-') + n, pos: spawn, path: [{ p: tgt }], wi: 0, z: 60, v: 15, auto, rf: !auto, start: 0, fixed: false,
+      const label = kind === 'boat' ? 'Tekne-' : kind === 'human' ? 'Kişi-' : o.decoy ? 'Yem-' : 'Tehdit-';
+      if (kind === 'boat') o = Object.assign({}, o, { path: () => [{ p: shoreOf(spawn, tgt) }] });
+      return Object.assign({ name: tag + label + n, kind, pos: spawn, path: [{ p: tgt }], wi: 0, z: 60, v: 15, auto, rf: !auto, start: 0, fixed: false,
         decoy: false, main: !o.decoy, st: 'wait', holdLeft: 0, ang: 0, target: tgt, bearing: ((bear % 360) + 360) % 360,
-        det: { tFirst: null, dFirst: 0, warn: 0, types: new Set(), radarHits: 0, tConf: null, tCls: null, tEng: null }, fate: null, by: null, assigned: null, incursion: false }, o, { path: o.path ? o.path(tgt, dir) : [{ p: tgt }] });
+        det: { tFirst: null, dFirst: 0, warn: 0, types: new Set(), radarHits: 0, tConf: null, tCls: null, tEng: null }, fate: null, by: null, assigned: null, incursion: false, trk: { tStart: null, contact: 0, span: 0 } }, o, { path: o.path ? o.path(tgt, dir) : [{ p: tgt }] });
     };
     const prof = {
       direct: () => ({ z: U(rnd, 60, 110), v: U(rnd, 12, 18) }),
@@ -2032,6 +2074,17 @@ const Engine = (() => {
       fixedwing: () => ({ z: U(rnd, 80, 120), v: U(rnd, 25, 35), fixed: true }),
     };
     // tekil senaryolarda sayı artırılırsa dronlar aynı yönden, yanal aralıklı ve birkaç saniye arayla gelir
+    const boat = (bear) => mk(bear, { kind: 'boat', z: 0, v: U(rnd, 8, 15), auto: true, rf: false, start: U(rnd, 0, 10) });
+    const human = (bear) => mk(bear, { kind: 'human', z: 0, v: rnd() < 0.3 ? U(rnd, 3, 4.5) : U(rnd, 1.2, 2.2), auto: true, rf: false,
+      spawnD: reach + U(rnd, 300, 600), lat: U(rnd, -80, 80), start: U(rnd, 0, 20) });
+    const hasB = Number.isFinite(opt.bearing);
+    if (id === 'boat') { const b = hasB ? toSea(b0) : seaRnd(); return Array.from({ length: cnt || 1 + (rnd() < 0.5 ? 1 : 0) }, (_, i) => boat(i ? toSea(b + U(rnd, -10, 10)) : b)); }
+    if (id === 'intruder') { const b = hasB ? toLand(b0) : landRnd(); return Array.from({ length: cnt || 1 + Math.floor(rnd() * 3) }, (_, i) => human(i ? toLand(b + U(rnd, -12, 12)) : b)); }
+    if (id === 'combined') {
+      const bl = hasB ? toLand(b0) : landRnd();
+      const dr = mk(bl, { z: U(rnd, 60, 110), v: U(rnd, 12, 18), start: U(rnd, 0, 20) });
+      return [dr, boat(seaRnd()), human(toLand(bl + U(rnd, 40, 90))), human(toLand(bl - U(rnd, 40, 90)))];
+    }
     if (prof[id]) return Array.from({ length: cnt || 1 }, (_, i) => (i ? mk(b0 + U(rnd, -8, 8), Object.assign(prof[id](), { lat: U(rnd, -200, 200), start: U(rnd, 0, 8) })) : mk(b0, prof[id]())));
     if (id === 'multi') { const k = cnt || 3; return Array.from({ length: k }, (_, i) => mk(b0 + i * 360 / k + U(rnd, -15, 15), { z: U(rnd, 50, 100), v: U(rnd, 12, 18) })); }
     if (id === 'swarm') {
@@ -2073,13 +2126,19 @@ const Engine = (() => {
 
   // Her tehdidin kendi rastgele akışı vardır: sonradan eklenen saldırı, öncekinin geçmişini değiştirmez.
   const threatRnd = (seed, k) => mulberry32(((seed >>> 0) ^ Math.imul(k + 1, 2654435761)) >>> 0);
+  // Benzetim ufku: her tehdidin yolunu bitirmesine yetecek süre (yaya tehditler yavaştır)
+  const needT = (T) => Math.min(4 * 3600, Math.max(900, ...T.map((th) => {
+    let L = dist(th.pos, th.path[0].p), hold = 0;
+    th.path.forEach((w, i) => { if (i) L += dist(th.path[i - 1].p, w.p); hold += w.hold || 0; });
+    return th.start + L / th.v + hold + 300;
+  })));
   function runAttack(id, seed, nInt, t0, record) {
     const T = genThreats(id, mulberry32(seed));
     T.forEach((th, k) => { th.rnd = threatRnd(seed, k); });
-    return runSim(T, nInt, t0, record, 900);
+    return runSim(T, nInt, t0, record, needT(T));
   }
   function runSim(T, nInt, t0, record, maxT) {
-    const ints = Array.from({ length: nInt }, (_, i) => ({ name: 'Önleyici-' + (i + 1), base: bases[i % bases.length], pos: bases[i % bases.length].slice(), st: 'ready', tgt: null, t1: 0, nextTry: 0, tries: 0, tl: record ? [] : null }));
+    const ints = Array.from({ length: nInt }, (_, i) => ({ name: 'Takip-' + (i + 1), base: bases[i % bases.length], pos: bases[i % bases.length].slice(), st: 'ready', tgt: null, t1: 0, targets: [], tl: record ? [] : null }));
     const pats = (patrols || []).map((d) => ({ name: d.name, tl: d.timeline, div: null, pos: null, divStart: 0, loss: 0, home: null }));
     const ev = [];
     const log = (t, msg, lvl, who) => { if (record) ev.push({ t: t0 + t, msg, lvl: lvl || null, who: who || null }); };
@@ -2102,7 +2161,7 @@ const Engine = (() => {
           th.pos = np;
           if (dist(np, wp.p) < 0.5) {
             if (wp.hold) { th.st = 'hold'; th.holdLeft = wp.hold; th.orbitC = wp.p.slice(); th.ang = 0; }
-            else if (th.wi === th.path.length - 1) { th.st = 'hit'; th.fate = 'hit'; pushTh(th, t, 'hit'); log(t, `SIZMA: ${th.name} korunan noktaya ulaştı${th.decoy ? ' (yem)' : ''}.`, 'crit', th.name); }
+            else if (th.wi === th.path.length - 1) { th.st = 'hit'; th.fate = 'hit'; pushTh(th, t, 'hit'); log(t, th.kind === 'boat' ? `SIZMA: ${th.name} kıyıya ulaştı, alana çıkış yaptı.` : `SIZMA: ${th.name} korunan noktaya ulaştı${th.decoy ? ' (yem)' : ''}.`, 'crit', th.name); }
             else th.wi++;
           }
         } else if (th.st === 'hold') {
@@ -2121,28 +2180,30 @@ const Engine = (() => {
         } else pt.pos = patAt(pt.tl, t0 + t);
       }
       // 3) tespit
-      const radarLoad = sensors.map((s) => (s.type === 'radar' ? T.filter((th) => alive(th) && dist(s.p, th.pos) <= effR('radar', th.z, th.auto, th.fixed)).length : 0));
+      const radarLoad = sensors.map((s) => (s.type === 'radar' ? T.filter((th) => alive(th) && dist(s.p, th.pos) <= effR('radar', th.z, th.auto, th.fixed, th.kind)).length : 0));
       for (const th of T) {
         if (!alive(th)) continue;
         const dt = th.det;
         const hit = (type) => {
           if (dt.tFirst === null) {
             dt.tFirst = t; dt.dFirst = dist(th.pos, th.target); dt.warn = remainingTime(th); dt.firstType = type;
-            log(t, `TESPİT: ${th.name} ${SENSOR_NAME[type]} ile, hedefe ${(dt.dFirst / 1000).toFixed(2)} km, ${Math.round(th.z)} m irtifa.`, 'warn', th.name);
+            log(t, `TESPİT: ${th.name} ${SENSOR_NAME[type]} ile, hedefe ${(dt.dFirst / 1000).toFixed(2)} km, ${th.kind === 'drone' ? Math.round(th.z) + ' m irtifa' : th.kind === 'boat' ? 'denizde' : 'karada, yaya'}.`, 'warn', th.name);
           }
           if (type === 'radar') dt.radarHits++;
           dt.types.add(type);
         };
         sensors.forEach((s, si) => {
-          const R = effR(s.type, th.z, th.auto, th.fixed), d = dist(s.p, th.pos);
+          const R = effR(s.type, th.z, th.auto, th.fixed, th.kind), d = dist(s.p, th.pos);
           if (!(d <= R)) return;
           let p = SENSOR_P[s.type] * (d < 0.6 * R ? 1 : (R - d) / (0.4 * R));
           if (s.type === 'radar' && radarLoad[si] > DF.radarTracks) p *= DF.radarTracks / radarLoad[si];
           if (s.type === 'eo' && dt.tFirst === null) p *= 0.4; // ipucu yokken arama modunda
           if (th.rnd() < p) hit(s.type);
         });
-        for (const pt of pats) if (pt.pos && dist(pt.pos, th.pos) <= 400 && th.rnd() < SENSOR_P.patrol) hit('patrol');
-        if (dt.tFirst !== null && dt.tConf === null && (dt.types.size >= 2 || dt.radarHits >= 3 || dt.types.has('rf') || dt.types.has('eo') || dt.types.has('patrol'))) {
+        for (const pt of pats) if (pt.pos && dist(pt.pos, th.pos) <= (th.kind === 'human' ? 250 : 400) && th.rnd() < SENSOR_P.patrol) hit('patrol');
+        // peşindeki takip drone'u hedefi kamerasıyla sürekli görür
+        if (th.assigned && th.assigned.st === 'track' && dist(th.assigned.pos, th.pos) <= CONTACT_M) hit('tracker');
+        if (dt.tFirst !== null && dt.tConf === null && (dt.types.size >= 2 || dt.radarHits >= 3 || dt.types.has('rf') || dt.types.has('eo') || dt.types.has('patrol') || dt.types.has('tracker'))) {
           dt.tConf = t; log(t, `DOĞRULANDI: ${th.name} izi doğrulandı (${[...dt.types].map((x) => SENSOR_NAME[x]).join(', ')}).`, null, th.name);
           if (DF.patrolAssist && !dt.types.has('eo') && !dt.types.has('patrol') && !dt.types.has('rf')) {
             let bp = null, bd = Infinity;
@@ -2150,7 +2211,7 @@ const Engine = (() => {
             if (bp) { bp.div = th; bp.divStart = t; bp.home = bp.pos.slice(); log(t, `YÖNLENDİRME: ${bp.name} görsel tanımlama için ${th.name} izine gidiyor (${Math.round(bd)} m).`, null, bp.name); }
           }
         }
-        const canCls = dt.types.has('eo') || dt.types.has('patrol') || dt.types.has('rf');
+        const canCls = dt.types.has('eo') || dt.types.has('patrol') || dt.types.has('rf') || dt.types.has('tracker');
         if (dt.tCls === null && dt.tFirst !== null && (canCls || th.incursion)) {
           dt.tCls = t; dt.tEng = t + DF.reactionSec;
           log(t, `SINIFLANDIRILDI: ${th.name} düşman drone (${canCls ? 'görsel/RF imza' : 'alan ihlali kuralı'}); ${DF.reactionSec} sn karar süresi.`, 'warn', th.name);
@@ -2159,29 +2220,48 @@ const Engine = (() => {
       // 4) etkisizleştirme: karıştırıcı (yalnız RF bağlantılı tehditlere)
       if (t % 5 === 0 && jammers.length) for (const th of T) {
         if (!alive(th) || th.det.tEng === null || t < th.det.tEng || th.auto) continue;
-        if (jammers.some((j) => dist(j.p, th.pos) <= effR('jammer', th.z, th.auto, th.fixed)) && th.rnd() < DF.pkJam) {
+        if (jammers.some((j) => dist(j.p, th.pos) <= effR('jammer', th.z, th.auto, th.fixed, th.kind)) && th.rnd() < DF.pkJam) {
           th.st = 'down'; th.fate = 'down'; th.by = 'jammer'; pushTh(th, t, 'down');
           log(t, `ETKİSİZ: ${th.name} RF karıştırma ile bağlantısını kaybetti, iniş yaptı.`, 'ok', th.name);
         }
       }
-      // 5) önleyici dronlar (ağ ile yakalama)
+      // 5) takip dronları: tespit edilen tehdide kalkar, yetişir ve tehdit bitene kadar peşinden ayrılmaz (etkisizleştirmez)
+      const endTrack = (it, th) => {
+        const why = th.fate === 'hit' ? 'hedef korunan noktaya ulaştı' : th.fate === 'down' ? 'hedef karıştırmayla indi' : 'hedef çekildi';
+        log(t, `TAKİP SONA ERDİ: ${it.name}, ${th.name} izini bıraktı (${why}); ${Math.round(th.trk.contact)} sn temas halinde izlendi.`, null, it.name);
+        it.st = 'back'; it.tgt = null;
+      };
       for (const it of ints) {
         if (it.st === 'ready') {
-          const cand = T.filter((th) => alive(th) && th.det.tEng !== null && t >= th.det.tEng && !th.assigned).sort((a, b) => remainingTime(a) - remainingTime(b))[0];
-          if (cand) { it.st = 'launch'; it.tgt = cand; cand.assigned = it; it.t1 = t + 10; it.tries = 0; pushI(it, t, 0); log(t, `ÖNLEME: ${it.name} ${cand.name} için kalkıyor.`, null, it.name); }
+          const cand = T.filter((th) => alive(th) && th.det.tFirst !== null && !th.assigned).sort((a, b) => remainingTime(a) - remainingTime(b))[0];
+          if (cand) { it.st = 'launch'; it.tgt = cand; cand.assigned = it; it.t1 = t + 10; it.targets.push(cand.name); pushI(it, t, 0); log(t, `TAKİP: ${it.name} ${cand.name} için kalkıyor.`, null, it.name); }
         } else if (it.st === 'launch') { if (t >= it.t1) { it.st = 'chase'; pushI(it, t, 40); } }
         else if (it.st === 'chase') {
           const th = it.tgt;
-          if (!alive(th)) { it.st = 'back'; th.assigned = null; }
+          if (!alive(th)) { log(t, `TAKİP İPTAL: ${it.name} yetişemeden ${th.name} izi sona erdi.`, null, it.name); it.st = 'back'; it.tgt = null; }
           else {
             it.pos = stepTo(it.pos, aimAt(it.pos, DF.interceptorMs, th), DF.interceptorMs);
-            if (t % 2 === 0) pushI(it, t, th.z);
-            if (dist(it.pos, th.pos) <= 20 && t >= it.nextTry) {
-              it.tries++;
-              if (th.rnd() < DF.pkNet) { th.st = 'down'; th.fate = 'down'; th.by = 'net'; pushTh(th, t, 'down'); it.st = 'back'; log(t, `ETKİSİZ: ${it.name} ${th.name} hedefini ağla yakaladı.`, 'ok', it.name); }
-              else if (it.tries >= 3) { it.st = 'back'; th.assigned = null; log(t, `ÖNLEME BAŞARISIZ: ${it.name} üç denemede yakalayamadı, dönüyor.`, 'warn', it.name); }
-              else it.nextTry = t + 8;
+            if (t % 2 === 0) pushI(it, t, Math.max(30, th.z));
+            if (dist(it.pos, th.pos) <= CONTACT_M) {
+              it.st = 'track'; it.lost = false; th.trk.tStart = t;
+              log(t, `TAKİP BAŞLADI: ${it.name} ${th.name} hedefine yetişti; ${th.kind === 'drone' ? FOLLOW_M + ' m arkasından' : '30 m yukarıdan, ' + FOLLOW_M + ' m geriden'} izliyor, konumunu bildiriyor.`, 'ok', it.name);
             }
+          }
+        } else if (it.st === 'track') {
+          const th = it.tgt;
+          if (!alive(th)) endTrack(it, th);
+          else {
+            // hedefin FOLLOW_M arkasındaki noktaya git; hız sınırı takip drone'unun hızı
+            const wp = th.st === 'hold' ? th.pos : th.path[th.wi].p, L = dist(th.pos, wp);
+            const behind = L > 1 ? [th.pos[0] - (wp[0] - th.pos[0]) / L * FOLLOW_M, th.pos[1] - (wp[1] - th.pos[1]) / L * FOLLOW_M] : th.pos;
+            it.pos = stepTo(it.pos, dist(it.pos, th.pos) > FOLLOW_M ? behind : it.pos, DF.interceptorMs);
+            if (t % 2 === 0) pushI(it, t, Math.max(30, th.z)); // yüzey tehditlerinde 30 m yukarıdan izler
+            th.trk.span++;
+            const near = dist(it.pos, th.pos) <= CONTACT_M;
+            if (near) th.trk.contact++;
+            it.far = near ? 0 : (it.far || 0) + 1; // kısa kopmalar (dönüşler) uyarı üretmesin
+            if (it.far >= 5 && !it.lost) { it.lost = true; log(t, `TEMAS ZAYIFLADI: ${th.name}, ${it.name} dronundan hızlı; takip sürüyor.`, 'warn', it.name); }
+            else if (near && it.lost) { it.lost = false; log(t, `TEMAS YENİDEN: ${it.name} ${th.name} hedefine yeniden yetişti.`, null, it.name); }
           }
         } else if (it.st === 'back') {
           it.pos = stepTo(it.pos, it.base, DF.interceptorMs);
@@ -2194,11 +2274,11 @@ const Engine = (() => {
     for (const pt of pats) if (pt.div) pt.loss += tEnd - pt.divStart;
     return { T, ints, ev, patrolLoss: pats.reduce((a, p) => a + p.loss, 0), tEnd };
   }
-    return { genThreats, runAttack, runSim, threatRnd };
+    return { genThreats, runAttack, runSim, threatRnd, needT };
   }
 
   const ATTACK_LIMITS = { attacks: 20, waves: 8, threats: 150, delay: 1800 };
-  /* İsteğe bağlı saldırılar: planlanan veya rastgele saldırılar tek benzetimde, ortak sensör ve önleyicilerle */
+  /* İsteğe bağlı saldırılar: planlanan veya rastgele saldırılar tek benzetimde, ortak sensör ve takip dronlarıyla */
   function simulateAttacks(G, attacks, patrols) {
     const core = defenseCore(G, patrols || []);
     const toLL = G.origin ? projector(G.origin[0], G.origin[1]).toLL : (p) => p;
@@ -2222,18 +2302,19 @@ const Engine = (() => {
           if (T.length >= ATTACK_LIMITS.threats) return;
           th.start += st; th.attack = ai; th.wave = wi; th.scenario = id; th.rnd = core.threatRnd(seed, k++);
           // farklı dalgalarda aynı ad olmasın
-          if (wi) th.name = th.name.replace(/(Tehdit|Yem)-/, `$1-${wi + 1}.`);
+          if (wi) th.name = th.name.replace(/(Tehdit|Yem|Tekne|Kişi)-/, `$1-${wi + 1}.`);
           T.push(th);
         });
       });
     });
-    const maxT = Math.max(...T.map((th) => th.start)) + 900;
+    const maxT = Math.max(Math.max(...T.map((th) => th.start)) + 900, core.needT(T));
     const res = core.runSim(T, G.DF.interceptors, tmin, true, maxT);
     const tlLL = (tl) => (tl || []).map((s) => Object.assign(s, { ll: toLL([s.x, s.y]) }));
     const sum = list.map((a, ai) => {
       const th = res.T.filter((x) => x.attack === ai), det = th.filter((x) => x.det.tFirst !== null);
       const neutral = th.filter((x) => x.fate === 'down').length, leak = th.filter((x) => x.fate === 'hit').length;
-      return { tag: a.tag || 'S' + (ai + 1), t0: tOf(a), threats: th.length, detected: det.length, neutral, leak, other: th.length - neutral - leak,
+      const tracked = th.filter((x) => x.trk.tStart !== null).length;
+      return { tag: a.tag || 'S' + (ai + 1), t0: tOf(a), threats: th.length, detected: det.length, tracked, neutral, leak, other: th.length - neutral - leak,
         warnSec: det.length ? det.reduce((s, x) => s + x.det.warn, 0) / det.length : 0,
         firstDetectSec: det.length ? Math.min(...det.map((x) => tmin + x.det.tFirst)) - tOf(a) : null,
         scenarios: [...new Set(th.map((x) => x.scenario))] };
@@ -2241,8 +2322,8 @@ const Engine = (() => {
     return {
       t0: tmin, tEnd: tmin + res.tEnd, attacks: sum,
       threats: res.T.filter((th) => th.tl && th.tl.length).map((th) => ({ name: th.name, attack: th.attack, wave: th.wave, scenario: th.scenario, bearing: th.bearing,
-        decoy: th.decoy, auto: th.auto, fixed: th.fixed, fate: th.fate, by: th.by, timeline: tlLL(th.tl) })),
-      interceptors: res.ints.filter((it) => it.tl.length).map((it) => ({ name: it.name, timeline: tlLL(it.tl) })),
+        kind: th.kind, decoy: th.decoy, auto: th.auto, fixed: th.fixed, fate: th.fate, by: th.by, tracked: th.trk.tStart !== null, timeline: tlLL(th.tl) })),
+      interceptors: res.ints.filter((it) => it.tl.length).map((it) => ({ name: it.name, targets: it.targets, timeline: tlLL(it.tl) })),
       events: res.ev.sort((p, q) => p.t - q.t),
     };
   }
@@ -2325,7 +2406,8 @@ const Engine = (() => {
 
     // Monte Carlo: her senaryo için tekrarlanan rastgele saldırılar
     const agg = (id, nInt, runs, salt) => {
-      const st = { threats: 0, det: 0, dist: 0, warn: 0, neut: 0, leak: 0, resp: 0, respN: 0, noLeak: 0, loss: 0, net: 0, jam: 0, mainN: 0, mainLeak: 0, inc: 0, autoN: 0, autoLeak: 0, seen: { radar: 0, rf: 0, eo: 0, acoustic: 0, patrol: 0 }, first: { radar: 0, rf: 0, eo: 0, acoustic: 0, patrol: 0 } };
+      const st = { threats: 0, det: 0, dist: 0, warn: 0, neut: 0, leak: 0, resp: 0, respN: 0, noLeak: 0, loss: 0, jam: 0, mainN: 0, mainLeak: 0, mainTrk: 0, inc: 0, autoN: 0, autoLeak: 0,
+        trk: 0, trkDelay: 0, contact: 0, span: 0, seen: { radar: 0, rf: 0, eo: 0, acoustic: 0, patrol: 0, tracker: 0 }, first: { radar: 0, rf: 0, eo: 0, acoustic: 0, patrol: 0, tracker: 0 } };
       for (let r = 0; r < runs; r++) {
         const res = runAttack(id, (DF.seed * 7919 + salt * 104729 + r * 15485863) >>> 0, nInt, 0, false);
         let leaks = 0;
@@ -2334,11 +2416,12 @@ const Engine = (() => {
           if (th.det.tFirst !== null) { st.det++; st.dist += th.det.dFirst; st.warn += th.det.warn; st.first[th.det.firstType]++; }
           th.det.types.forEach((ty) => { st.seen[ty]++; });
           if (th.det.tEng !== null) { st.resp += th.det.tEng - th.det.tFirst; st.respN++; }
-          if (th.fate === 'down') { st.neut++; if (th.by === 'net') st.net++; else st.jam++; }
+          if (th.fate === 'down') { st.neut++; st.jam++; }
+          if (th.trk.tStart !== null) { st.trk++; st.trkDelay += th.trk.tStart - th.det.tFirst; st.contact += th.trk.contact; st.span += th.trk.span; }
           if (th.fate === 'hit') { st.leak++; leaks++; }
           if (th.incursion) st.inc++;
-          if (th.main) { st.mainN++; if (th.fate === 'hit') st.mainLeak++; }
-          if (th.auto) { st.autoN++; if (th.fate === 'hit') st.autoLeak++; }
+          if (th.main) { st.mainN++; if (th.fate === 'hit') st.mainLeak++; if (th.trk.tStart !== null) st.mainTrk++; }
+          if (th.auto && th.kind === 'drone') { st.autoN++; if (th.fate === 'hit') st.autoLeak++; }
         });
         if (!leaks) st.noLeak++;
         st.loss += res.patrolLoss;
@@ -2347,7 +2430,8 @@ const Engine = (() => {
         detectRate: st.det / st.threats, detectDistM: st.det ? st.dist / st.det : 0, warnSec: st.det ? st.warn / st.det : 0,
         neutralRate: st.neut / st.threats, leakRate: st.leak / st.threats, noLeakRate: st.noLeak / runs, respSec: st.respN ? st.resp / st.respN : 0,
         patrolLossSec: st.loss / runs, incursionRate: st.inc / st.threats, mainLeakRate: st.mainN ? st.mainLeak / st.mainN : 0,
-        autoLeakRate: st.autoN ? st.autoLeak / st.autoN : 0, autoPerRun: st.autoN / runs, byEffector: { net: st.net, jammer: st.jam }, threatsPerRun: st.threats / runs,
+        autoLeakRate: st.autoN ? st.autoLeak / st.autoN : 0, autoPerRun: st.autoN / runs, byEffector: { jammer: st.jam }, threatsPerRun: st.threats / runs,
+        trackRate: st.trk / st.threats, trackDelaySec: st.trk ? st.trkDelay / st.trk : 0, contactRate: st.span ? st.contact / st.span : 0, mainTrackRate: st.mainN ? st.mainTrk / st.mainN : 0,
         seenBy: Object.fromEntries(Object.entries(st.seen).map(([k, v]) => [k, v / st.threats])), firstBy: Object.fromEntries(Object.entries(st.first).map(([k, v]) => [k, st.det ? v / st.det : 0])),
       };
     };
@@ -2358,20 +2442,20 @@ const Engine = (() => {
       const tlLL = (tl) => (tl || []).map((s) => Object.assign(s, { ll: ll([s.x, s.y]) }));
       return Object.assign({ id, name: THREAT_SCENARIOS[id].name, desc: THREAT_SCENARIOS[id].desc }, a, {
         rep: { t0, tEnd: t0 + rep.tEnd,
-          threats: rep.T.map((th) => ({ name: th.name, decoy: th.decoy, auto: th.auto, fixed: th.fixed, fate: th.fate, by: th.by, timeline: tlLL(th.tl) })),
-          interceptors: rep.ints.filter((it) => it.tl.length).map((it) => ({ name: it.name, timeline: tlLL(it.tl) })),
+          threats: rep.T.map((th) => ({ name: th.name, kind: th.kind, decoy: th.decoy, auto: th.auto, fixed: th.fixed, fate: th.fate, by: th.by, tracked: th.trk.tStart !== null, timeline: tlLL(th.tl) })),
+          interceptors: rep.ints.filter((it) => it.tl.length).map((it) => ({ name: it.name, targets: it.targets, timeline: tlLL(it.tl) })),
           events: rep.ev.sort((p, q) => p.t - q.t) },
       });
     });
-    // Duyarlılık: önleyici sayısına göre genel sızma oranı
+    // Duyarlılık: takip drone sayısına göre takip edilen tehdit oranı ve temas payı
     const sensitivity = [];
     const sRuns = Math.max(3, Math.round(DF.runs / 3));
     for (let ni = 0; ni <= Math.min(12, DF.interceptors + 4); ni++) {
-      let leak = 0, th = 0;
-      scIds.forEach((id, i) => { const a = agg(id, ni, sRuns, 100 + i); leak += a.leakRate * a.threatsPerRun; th += a.threatsPerRun; });
-      sensitivity.push({ interceptors: ni, leakRate: th ? leak / th : 0 });
+      let trk = 0, th = 0, con = 0;
+      scIds.forEach((id, i) => { const a = agg(id, ni, sRuns, 100 + i); trk += a.trackRate * a.threatsPerRun; con += a.contactRate * a.trackRate * a.threatsPerRun; th += a.threatsPerRun; });
+      sensitivity.push({ interceptors: ni, trackRate: th ? trk / th : 0, contactRate: trk ? con / trk : 0 });
     }
-    const okN = sensitivity.find((s) => s.leakRate <= 0.05);
+    const okN = sensitivity.find((s) => s.trackRate >= 0.95);
     const recN = (okN || sensitivity[sensitivity.length - 1]).interceptors;
 
     // Öneriler
@@ -2380,10 +2464,12 @@ const Engine = (() => {
     if (g('lowalt') && (g('lowalt').detectRate < 0.9 || g('lowalt').warnSec < 60)) advice.push(`Alçak irtifa tehdidi geç fark ediliyor (ortalama ${Math.round(g('lowalt').warnSec)} sn önceden). Radar yer yansımasında menzil kaybediyor; sınıra yakın EO/IR kamera veya akustik sensör ekleyin.`);
     const autoN = scenarios.reduce((a, s) => a + s.autoPerRun, 0);
     const autoLeak = autoN ? scenarios.reduce((a, s) => a + s.autoLeakRate * s.autoPerRun, 0) / autoN : 0;
-    if (autoLeak > 0.15) advice.push(`Otonom (radyo yaymayan) tehditlerin ortalama %${Math.round(autoLeak * 100)} kadarı sızıyor. RF dedektör ve karıştırıcı bunlara etkisiz; radar kapsamını ve önleyici drone sayısını artırın.`);
-    if (g('swarm') && g('swarm').leakRate > 0.1) advice.push(`Sürü saldırısında tehditlerin %${Math.round(g('swarm').leakRate * 100)} kadarı sızıyor. Önleyici sayısı sürü büyüklüğünün altında; ${okN ? `duyarlılık tablosuna göre en az ${recN} önleyici önerilir` : `${recN} önleyiciyle bile genel sızma %${Math.round(sensitivity[sensitivity.length - 1].leakRate * 100)}; önleyicinin yanında erken tespit ve ikinci bir etkisizleştirme katmanı gerekir`}.`);
-    if (g('decoy') && g('direct') && g('decoy').mainLeakRate > g('direct').leakRate + 0.1) advice.push('Yem taktiği etkili: önleyiciler yem dronlara bağlanınca asıl tehdit sızıyor. Önleyicilerin bir kısmını yedekte tutun ve karşı sektörü gözetleyin.');
-    if (g('fixedwing') && g('fixedwing').leakRate > 0.2) advice.push(`Hızlı sabit kanatta erken uyarı süresi ortalama ${Math.round(g('fixedwing').warnSec)} sn. Radarı sınıra yaklaştırın veya karar süresini kısaltın.`);
+    if (autoLeak > 0.15) advice.push(`Otonom (radyo yaymayan) tehditlerin ortalama %${Math.round(autoLeak * 100)} kadarı korunan noktaya ulaşıyor. RF dedektör ve karıştırıcı bunlara etkisiz; radar kapsamını artırın ve takip dronlarıyla izleyin.`);
+    if (g('swarm') && g('swarm').trackRate < 0.9) advice.push(`Sürü saldırısında tehditlerin yalnız %${Math.round(g('swarm').trackRate * 100)} kadarı takip ediliyor; takip drone sayısı sürü büyüklüğünün altında. ${okN ? `Duyarlılık tablosuna göre en az ${recN} takip drone'u önerilir.` : `${recN} takip drone'uyla bile tehditlerin %95'i takip edilemiyor.`}`);
+    if (g('decoy') && g('direct') && g('decoy').mainTrackRate < g('direct').trackRate - 0.1) advice.push('Yem taktiği etkili: takip dronları yem dronlara bağlanınca asıl tehdit takipsiz kalıyor. Takip dronlarının bir kısmını yedekte tutun ve karşı sektörü gözetleyin.');
+    if (g('fixedwing') && g('fixedwing').trackRate > 0 && g('fixedwing').contactRate < 0.8) advice.push(`Hızlı sabit kanat tehdit takip drone'undan hızlı; takip süresinin yalnız %${Math.round(g('fixedwing').contactRate * 100)} kadarında temas korunuyor. Daha hızlı takip drone'u seçin.`);
+    if (g('boat') && (g('boat').detectRate < 0.9 || g('boat').warnSec < 60)) advice.push(`Deniz yoluyla gelen tekneler geç fark ediliyor (ortalama ${Math.round(g('boat').warnSec)} sn önceden). Radarı veya bir EO/IR kamerayı kıyıya, deniz sektörüne (${DF.seaBearing}°) bakacak şekilde kaydırın.`);
+    if (g('intruder') && (g('intruder').detectRate < 0.9 || g('intruder').warnSec < 120)) advice.push(`Kara yoluyla yaklaşan kişiler geç fark ediliyor (tespit %${Math.round(g('intruder').detectRate * 100)}, ortalama ${Math.round(g('intruder').warnSec)} sn önceden). Radar ve akustik sensör yayayı zor görür; kara sınırına EO/IR kamera ekleyin ve devriye rotasını sınıra yaklaştırın.`);
     const weak = sectors.slice().sort((a, b) => a.low - b.low).slice(0, 3);
     if (weak.length && weak[0].low < reach + 300) advice.push(`En zayıf yaklaşma yönleri (alçak irtifa): ${weak.map((w) => `${w.bearing}°`).join(', ')}. Bu yönlere sensör kaydırın.`);
     if (!advice.length) advice.push('Seçilen senaryolarda tespit ve önleme kapasitesi yeterli görünüyor.');
@@ -2395,7 +2481,8 @@ const Engine = (() => {
       sensors: sensors.map((s) => ({ type: s.type, ll: ll(s.p), rangeM: effR(s.type, 80, false, false) })),
       jammers: jammers.map((s) => ({ type: 'jammer', ll: ll(s.p), rangeM: effR('jammer', 80, false, false) })),
       geo, bases: bases.map(ll), sectors, scenarios, sensitivity, recommendedInterceptors: recN, recommendedOk: !!okN, advice,
-      overall: { detectRate: w((s) => s.detectRate), neutralRate: w((s) => s.neutralRate), leakRate: w((s) => s.leakRate), warnSec: w((s) => s.warnSec) },
+      overall: { detectRate: w((s) => s.detectRate), neutralRate: w((s) => s.neutralRate), leakRate: w((s) => s.leakRate), warnSec: w((s) => s.warnSec),
+        trackRate: w((s) => s.trackRate), contactRate: w((s) => s.contactRate * s.trackRate) / (w((s) => s.trackRate) || 1) },
     };
   }
 
@@ -2530,9 +2617,9 @@ const Engine = (() => {
         assets: [...chosen.cfg.sites, centroid(poly), ...poisIn], horizon, ll, origin }, input.defense);
       const o = defense.overall;
       const last = defense.sensitivity[defense.sensitivity.length - 1];
-      const recTxt = defense.recommendedOk ? `Sızmayı %5 altına indirmek için önerilen önleyici sayısı: ${defense.recommendedInterceptors}.` : `${last.interceptors} önleyiciyle bile sızma %${Math.round(last.leakRate * 100)}; önleyicinin yanında daha erken tespit ve ikinci bir etkisizleştirme katmanı gerekir.`;
-      if (o.leakRate > 0.1) warn('crit', `Dış drone saldırılarında tehditlerin %${Math.round(o.leakRate * 100)} kadarı korunan noktaya ulaşıyor. ${recTxt}`);
-      else if (o.leakRate > 0.03) warn('warn', `Dış drone saldırılarında sızma oranı %${Math.round(o.leakRate * 100)}.`);
+      const recTxt = defense.recommendedOk ? `Tehditlerin %95'ini takip etmek için önerilen takip drone sayısı: ${defense.recommendedInterceptors}.` : `${last.interceptors} takip drone'uyla bile takip oranı %${Math.round(last.trackRate * 100)}.`;
+      if (o.trackRate < 0.9) warn('warn', `Dış tehditlerin yalnız %${Math.round(o.trackRate * 100)} kadarı takip dronlarıyla izleniyor. ${recTxt}`);
+      if (o.leakRate > 0.1) warn('warn', `Takip dronları tehdidi durdurmaz: tehditlerin %${Math.round(o.leakRate * 100)} kadarı korunan noktaya ulaşıyor (yalnız RF karıştırıcı etkisizleştirir).`);
       if (o.detectRate < 0.9) warn('warn', `Dış tehditlerin yalnız %${Math.round(o.detectRate * 100)} kadarı tespit ediliyor; sensör ekleyin veya yerlerini değiştirin.`);
     }
     const day = 86400 / horizon;
@@ -2745,11 +2832,10 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
     { k: 'acoustics', l: 'Akustik sensör', u: 'adet', min: 0, max: 12, step: 1 },
   ];
   const DEF_EFF_FIELDS = [
-    { k: 'interceptors', l: 'Önleyici drone (ağlı)', u: 'adet', min: 0, max: 12, step: 1 },
+    { k: 'interceptors', l: 'Takip drone', u: 'adet', min: 0, max: 12, step: 1, h: 'Tespit edilen tehdide kalkar, yetişir ve tehdit bitene kadar peşinden ayrılmadan izler. Tehdidi etkisizleştirmez.' },
     { k: 'jammers', l: 'RF karıştırıcı', u: 'adet', min: 0, max: 4, step: 1 },
-    { k: 'pkNet', l: 'Ağla yakalama başarısı', u: 'olasılık', min: 0.05, max: 1, step: 0.05 },
     { k: 'pkJam', l: 'Karıştırma başarısı', u: 'olasılık', min: 0.05, max: 1, step: 0.05 },
-    { k: 'interceptorMs', l: 'Önleyici hızı', u: 'm/s', min: 5, max: 60, step: 1 },
+    { k: 'interceptorMs', l: 'Takip drone hızı', u: 'm/s', min: 5, max: 60, step: 1, h: 'Tehditten yavaşsa temas zayıflar; takip yine de sürer.' },
     { k: 'reactionSec', l: 'Karar süresi', u: 'sn', min: 0, max: 120, step: 1, h: 'Sınıflandırmadan müdahale iznine kadar geçen süre (angajman kuralı).' },
   ];
   const DEF_ASM_FIELDS = [
@@ -2759,6 +2845,8 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
     { k: 'acousticM', l: 'Akustik menzil', u: 'm', min: 50, max: 1000, step: 10 },
     { k: 'jamKm', l: 'Karıştırıcı menzili', u: 'km', min: 0.1, max: 5, step: 0.1 },
     { k: 'radarTracks', l: 'Radar iz kapasitesi', u: 'hedef', min: 1, max: 50, step: 1 },
+    { k: 'seaBearing', l: 'Deniz yönü (merkez)', u: '°', min: 0, max: 359, step: 5, h: 'Alanın merkezinden denize bakan yön (0 kuzey, 90 doğu). Tekneler yalnız bu sektörden, insanlar yalnız kara tarafından gelir.' },
+    { k: 'seaWidth', l: 'Deniz sektörü genişliği', u: '°', min: 10, max: 300, step: 5, h: 'Kıyının açısal genişliği. Haritada mavi kesikli dilim olarak gösterilir.' },
     { k: 'autonomousPct', l: 'Otonom tehdit payı', u: '%', min: 0, max: 100, step: 5, h: 'Radyo yaymayan (önceden programlı) dronlar; RF dedektör ve karıştırıcı bunlara etkisizdir.' },
     { k: 'runs', l: 'Senaryo başına deneme', u: 'adet', min: 1, max: 200, step: 1 },
   ];
@@ -2962,6 +3050,15 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
         .bindTooltip(`Ş${si + 1}: ${esc(names)} (${s.chargers} şarj yuvası)`, { direction: 'top', offset: [0, -14] }).addTo(gRoutes);
     });
     if (R.defense) {
+      // deniz sektörü: teknelerin gelebileceği yönler
+      const Gd = R.defense.geo;
+      if (Gd && Number.isFinite(Gd.DF.seaBearing)) {
+        const half = Math.min(150, Gd.DF.seaWidth / 2), rr = Gd.spawnR, wedge = [toLL(Gd.C)];
+        for (let a = -half; a <= half + 0.01; a += Math.max(2, half / 20)) { const b = (Gd.DF.seaBearing + a) * Math.PI / 180; wedge.push(toLL([Gd.C[0] + Math.sin(b) * rr, Gd.C[1] + Math.cos(b) * rr])); }
+        L.polygon(wedge, { color: '#4aa8ff', weight: 1.2, dashArray: '6 6', fillColor: '#4aa8ff', fillOpacity: 0.05, interactive: false }).addTo(gRoutes);
+        const lb = (Gd.DF.seaBearing) * Math.PI / 180;
+        L.marker(toLL([Gd.C[0] + Math.sin(lb) * rr * 0.8, Gd.C[1] + Math.cos(lb) * rr * 0.8]), { icon: divIcon('<div class="sea-tag">Deniz sektörü: tekneler buradan gelir</div>', [10, 10]), interactive: false, keyboard: false }).addTo(gRoutes);
+      }
       // tespit ve önleme katmanı: sensörler ve menzil halkaları
       const cnt = {};
       R.defense.sensors.concat(R.defense.jammers).forEach((s) => {
@@ -3613,36 +3710,36 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
     const tiles = h('div', { class: 'summary' },
       tile('%' + fmt(o.detectRate * 100), 'tehdit tespit edildi'),
       tile(fmtSec(o.warnSec), 'ortalama erken uyarı'),
-      tile('%' + fmt(o.neutralRate * 100), 'etkisizleştirildi', 'ok'),
+      tile('%' + fmt(o.trackRate * 100), 'takip dronuyla izlendi', o.trackRate >= 0.95 ? 'ok' : 'warn'),
       tile('%' + fmt(o.leakRate * 100), 'korunan noktaya ulaştı', o.leakRate > 0.1 ? 'crit' : o.leakRate > 0.03 ? 'warn' : null));
     const rows = df.scenarios.map((s, si) => h('tr', null,
       h('th', { scope: 'row', title: s.desc, text: s.name }),
       h('td', { text: '%' + fmt(s.detectRate * 100) }),
       h('td', { text: fmtSec(s.warnSec) }),
-      h('td', { text: '%' + fmt(s.neutralRate * 100) }),
-      h('td', { class: s.leakRate > 0.1 ? 'bad' : null, text: '%' + fmt(s.leakRate * 100) }),
+      h('td', { class: s.trackRate < 0.9 ? 'bad' : null, text: '%' + fmt(s.trackRate * 100) }),
+      h('td', { text: '%' + fmt(s.leakRate * 100) }),
       h('td', null, h('button', { class: 'btn icon play', type: 'button', title: 'Haritada oynat', 'aria-label': `${s.name} saldırısını haritada oynat`, onclick: () => playAttack(si) }, icon('play', true)))));
     const table = h('div', { class: 'cfgwrap' }, h('table', { class: 'cfgt def' },
-      h('thead', null, h('tr', null, ...['Senaryo', 'Tespit', 'Uyarı', 'Etkisiz', 'Sızma', 'Oynat'].map((t) => h('th', { scope: 'col', text: t })))),
+      h('thead', null, h('tr', null, ...['Senaryo', 'Tespit', 'Uyarı', 'Takip', 'Sızma', 'Oynat'].map((t) => h('th', { scope: 'col', text: t })))),
       h('tbody', null, rows)));
-    const sensName = { radar: 'radar', rf: 'RF', eo: 'EO/IR', acoustic: 'akustik', patrol: 'devriye kamerası' };
+    const sensName = { radar: 'radar', rf: 'RF', eo: 'EO/IR', acoustic: 'akustik', patrol: 'devriye kamerası', tracker: 'takip drone kamerası' };
     const details = h('details', { class: 'method' }, h('summary', { text: 'Senaryo ayrıntıları' }), h('ul', null, ...df.scenarios.map((s) => {
       const first = Object.entries(s.firstBy).filter(([, v]) => v > 0.02).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${sensName[k]} %${fmt(v * 100)}`).join(', ');
       return h('li', null, h('b', { text: s.name + ': ' }), s.desc,
-        ` Deneme başına ${fmt(s.threatsPerRun, 1)} tehdit${s.id === 'decoy' ? `, asıl tehdidin sızma oranı %${fmt(s.mainLeakRate * 100)}` : ''}. İlk tespit: ${first || 'yok'}. Tespit mesafesi ortalama ${fmt(s.detectDistM / 1000, 2)} km. Sınıflandırmadan müdahaleye ${fmtSec(s.respSec)}. Etkisizleştirme: ağ ${s.byEffector.net}, karıştırma ${s.byEffector.jammer} (${df.params.runs} denemede). Hiç sızma olmayan deneme %${fmt(s.noLeakRate * 100)}. Devriyeden ayrılan süre deneme başına ${fmtSec(s.patrolLossSec)}.`);
+        ` Deneme başına ${fmt(s.threatsPerRun, 1)} tehdit${s.id === 'decoy' ? `, asıl tehdidin takip oranı %${fmt(s.mainTrackRate * 100)}` : ''}. İlk tespit: ${first || 'yok'}. Tespit mesafesi ortalama ${fmt(s.detectDistM / 1000, 2)} km. Sınıflandırmadan müdahaleye ${fmtSec(s.respSec)}. Takip: tehditlerin %${fmt(s.trackRate * 100)} kadarına takip drone'u yetişti; tespitten temasa ortalama ${fmtSec(s.trackDelaySec)}, takip süresinin %${fmt(s.contactRate * 100)} kadarında temas korundu. Karıştırmayla etkisiz: ${s.byEffector.jammer} (${df.params.runs} denemede). Hiç sızma olmayan deneme %${fmt(s.noLeakRate * 100)}. Devriyeden ayrılan süre deneme başına ${fmtSec(s.patrolLossSec)}.`);
     })));
     const sens = h('div', null, ...df.sensitivity.map((x) => h('div', { class: 'sensbar' },
-      h('span', { text: `${x.interceptors} önleyici` }),
-      h('div', null, h('div', { class: 'bar' + (x.leakRate <= 0.05 ? ' ok' : ''), style: `width:${Math.max(1, Math.min(100, x.leakRate * 100 / Math.max(0.01, df.sensitivity[0].leakRate)))}%` })),
-      h('span', { class: 'num', text: '%' + fmt(x.leakRate * 100) }))));
+      h('span', { text: `${x.interceptors} takip dronu` }),
+      h('div', null, h('div', { class: 'bar' + (x.trackRate >= 0.95 ? ' ok' : ''), style: `width:${Math.max(1, Math.min(100, x.trackRate * 100))}%` })),
+      h('span', { class: 'num', text: '%' + fmt(x.trackRate * 100) }))));
     const advice = df.advice.map((a) => h('div', { class: 'warn warn' }, icon('lightbulb', true), h('span', { text: a })));
     return [
-      h('h2', { text: 'Dış drone tehdidi: tespit ve önleme' }), tiles,
-      h('p', { class: 'chart-cap', text: `${df.scenarios.length} senaryo, her biri ${df.params.runs} rastgele denemeyle (yön, irtifa, hız, hedef ve otonomluk rastgele). Sensörler: ${df.sensors.length}, karıştırıcı: ${df.jammers.length}, önleyici drone: ${df.params.interceptors}.` }),
+      h('h2', { text: 'Dış drone tehdidi: tespit ve takip' }), tiles,
+      h('p', { class: 'chart-cap', text: `${df.scenarios.length} senaryo, her biri ${df.params.runs} rastgele denemeyle (yön, irtifa, hız, hedef ve otonomluk rastgele). Sensörler: ${df.sensors.length}, karıştırıcı: ${df.jammers.length}, takip drone: ${df.params.interceptors}. Takip dronları tehdidi durdurmaz; tespit edilen tehdidin peşinden ayrılmadan konumunu bildirir. Etkisizleştirme yalnız RF karıştırıcıyla olur.` }),
       table, h('p', { class: 'chart-cap', text: 'Oynat düğmesi o senaryodan örnek bir saldırıyı haritada gösterir. Kendi saldırınızı göndermek için haritadaki Rastgele saldırı ve Saldırı planla düğmelerini kullanın.' }), details,
       h('h2', { text: 'Yaklaşma yönlerine göre erken uyarı' }), chartBox('cPolar', 'Merkezden uzaklık: tehdidin ilk tespit edildiği mesafe. Kuzey yukarıda. İçe çöken yönler kör sektördür.'),
-      h('h2', { text: 'Önleyici sayısına göre sızma' }), sens,
-      h('p', { class: 'chart-cap', text: `Tüm seçili senaryolarda korunan noktaya ulaşan tehdit oranı. Yeşil çubuklar %5 hedefinin altıdır. ${df.recommendedOk ? `Önerilen: ${df.recommendedInterceptors} önleyici.` : 'Denenen hiçbir sayıda %5 altına inilmiyor; tek başına önleyici artırmak yetmiyor.'}` }),
+      h('h2', { text: 'Takip drone sayısına göre takip oranı' }), sens,
+      h('p', { class: 'chart-cap', text: `Tüm seçili senaryolarda takip drone'unun yetişip izlediği tehdit oranı. Yeşil çubuklar %95 hedefine ulaşır. ${df.recommendedOk ? `Önerilen: ${df.recommendedInterceptors} takip drone.` : 'Denenen hiçbir sayıda %95 takibe ulaşılmıyor; daha erken tespit veya daha hızlı takip drone gerekir.'}` }),
       h('h2', { text: 'Savunma önerileri' }), h('div', { class: 'warns' }, advice),
       h('p', { class: 'legal', text: 'Bu benzetim planlama ve eğitim amaçlıdır. RF karıştırma ve fiziksel önleme araçlarının kullanımı mevzuata tabidir ve yalnız yetkili güvenlik birimlerince uygulanabilir.' }),
     ];
@@ -3990,14 +4087,14 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
       pk.fired = 0;
       pk.threats.forEach((th) => {
         if (!th.timeline.length) return;
-        const cls = th.decoy ? 'thr decoy' : 'thr';
+        const cls = th.kind === 'boat' ? 'thr boat' : th.kind === 'human' ? 'thr human' : th.decoy ? 'thr decoy' : 'thr';
         sim.ext.push({ kind: 'threat', th, tl: th.timeline,
-          mk: L.marker(th.timeline[0].ll, { icon: divIcon(`<div class="${cls}"><i class="ph-fill ph-${th.fixed ? 'airplane-tilt' : 'drone'}"></i><span class="tag">${esc(th.name)}</span></div>`, [24, 24]), interactive: false, keyboard: false, zIndexOffset: 1100 }),
+          mk: L.marker(th.timeline[0].ll, { icon: divIcon(`<div class="${cls}"><i class="ph-fill ph-${th.kind === 'boat' ? 'boat' : th.kind === 'human' ? 'person-simple-walk' : th.fixed ? 'airplane-tilt' : 'drone'}"></i><span class="tag">${esc(th.name)}</span></div>`, [24, 24]), interactive: false, keyboard: false, zIndexOffset: 1100 }),
           tr: L.polyline([], { color: '#ff5d55', weight: 2, opacity: 0.9, dashArray: th.decoy ? '3 5' : null, interactive: false }) });
       });
       pk.interceptors.forEach((it) => {
         sim.ext.push({ kind: 'int', tl: it.timeline,
-          mk: L.marker(it.timeline[0].ll, { icon: divIcon(`<div class="intc"><i class="ph-fill ph-crosshair-simple"></i><span class="tag">${esc(it.name)}</span></div>`, [22, 22]), interactive: false, keyboard: false, zIndexOffset: 1050 }),
+          mk: L.marker(it.timeline[0].ll, { icon: divIcon(`<div class="intc"><i class="ph-fill ph-binoculars"></i><span class="tag">${esc(it.name)}</span></div>`, [22, 22]), interactive: false, keyboard: false, zIndexOffset: 1050 }),
           tr: L.polyline([], { color: '#ffffff', weight: 1.5, opacity: 0.8, interactive: false }) });
       });
     });
@@ -4145,10 +4242,10 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
     const s = L2.attacks[ai];
     if (sim.t < a.t0) return { k: 'plan', t: 'Planlandı' };
     if (sim.t < L2.ends[ai]) return { k: 'run', t: 'Sürüyor' };
-    return { k: s.leak ? 'leak' : 'done', t: s.leak ? 'Sızma var' : 'Önlendi', s };
+    return { k: s.leak ? 'leak' : 'done', t: s.leak ? 'Sızma var' : 'Sızma yok', s };
   }
   function resultText(s) {
-    return `${s.threats} tehdit: ${s.detected} tespit, ${s.neutral} etkisiz, ${s.leak} korunan noktaya ulaştı${s.other ? `, ${s.other} çekildi` : ''}. İlk tespit saldırıdan ${s.firstDetectSec === null ? 'hiç' : fmtSec(s.firstDetectSec) + ' sonra'}, ortalama erken uyarı ${fmtSec(s.warnSec)}.`;
+    return `${s.threats} tehdit: ${s.detected} tespit, ${s.tracked} takip edildi, ${s.neutral} karıştırmayla etkisiz, ${s.leak} korunan noktaya ulaştı${s.other ? `, ${s.other} çekildi` : ''}. İlk tespit saldırıdan ${s.firstDetectSec === null ? 'hiç' : fmtSec(s.firstDetectSec) + ' sonra'}, ortalama erken uyarı ${fmtSec(s.warnSec)}.`;
   }
   function refreshAttackStatus(withEvents) {
     if (!sim.live) return;
@@ -4243,7 +4340,7 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
     const waves = D.waves.map((w, wi) => {
       const id = (k) => `aw${++afid}${k}`;
       const iS = id('s'), iB = id('b'), iC = id('c'), iD = id('d'), iA = id('a');
-      const sel = h('select', { id: iS }, ...[['random', 'Rastgele senaryo'], ...G.scIds.map((k) => [k, scName(k)])].map(([v, t]) => h('option', { value: v, text: t })));
+      const sel = h('select', { id: iS }, ...[['random', 'Rastgele senaryo'], ...Object.keys(Engine.THREAT_SCENARIOS).map((k) => [k, scName(k)])].map(([v, t]) => h('option', { value: v, text: t })));
       sel.value = w.scenario; if (sel.value !== w.scenario) { sel.value = 'random'; w.scenario = 'random'; }
       sel.addEventListener('change', () => { w.scenario = sel.value; upd(); });
       const bIn = h('input', { id: iB, type: 'number', min: 0, max: 359, step: 1, inputmode: 'numeric', placeholder: 'Rastgele', value: w.bearing === null ? '' : w.bearing });
@@ -4289,7 +4386,7 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
     P.replaceChildren(
       h('div', { class: 'ap-h' }, icon('crosshair', true), h('h2', { text: 'Saldırı planla' }), close),
       h('div', { class: 'ap-b' },
-        h('p', { class: 'ap-note', text: `Her dalga bir senaryodur ve kendi yönünden gelir. Birden çok dalga, aynı anda farklı yerlerden saldırı demektir. Sensörler ve önleyiciler (${G.DF.interceptors} adet) tüm saldırılarda ortaktır.` }),
+        h('p', { class: 'ap-note', text: `Her dalga bir senaryodur ve kendi yönünden gelir. Birden çok dalga, aynı anda farklı yerlerden saldırı demektir. Sensörler ve takip dronları (${G.DF.interceptors} adet) tüm saldırılarda ortaktır; her takip dronu aynı anda yalnız bir tehdidi izler. Tekneler yalnız deniz sektöründen (${G.DF.seaBearing}° ± ${Math.round(G.DF.seaWidth / 2)}°), insanlar yalnız kara tarafından gelir; seçilen yön uymuyorsa en yakın uygun yöne çekilir. Bağlantı ayarı yalnız dronları etkiler.` }),
         h('h3', { text: 'Zaman' }),
         h('div', { class: 'seg', role: 'group', 'aria-label': 'Saldırı zamanı' }, segBtn('now', 'lightning', 'Hemen'), segBtn('at', 'clock', 'Belirli anda')),
         D.when === 'at' ? h('div', { class: 'wave', style: 'border-left-color:var(--line-strong);grid-template-columns:1fr' },

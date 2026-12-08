@@ -25,7 +25,7 @@ npm test       # hesap motoru testleri
 
 ## Neler yapar
 
-- **Dış drone tehdidi:** Tek, sürü, çok yönlü, yem, bekleme ve hızlı sabit kanat saldırılarına karşı tespit (radar, RF, EO/IR, akustik, devriye kamerası) ve önleme (RF karıştırma, ağlı önleyici drone) benzetimi; sensör yerleşimi, kör sektör analizi ve önleyici sayısı önerisi (bkz. [Dış drone tehdidi](#dış-drone-tehdidi-tespit-ve-önleme)).
+- **Dış tehditler (drone, tekne, insan):** Tek, sürü, çok yönlü, yem, bekleme ve hızlı sabit kanat drone saldırıları; deniz yoluyla tekne, kara yoluyla insan sızması ve karma saldırılara karşı tespit (radar, RF, EO/IR, akustik, devriye kamerası), takip drone ile kesintisiz izleme ve RF karıştırma benzetimi; sensör yerleşimi, kör sektör analizi ve takip drone sayısı önerisi (bkz. [Dış drone tehdidi](#dış-drone-tehdidi-tespit-ve-önleme)).
 - **7/24 güvenlik devriyesi (varsayılan görev):** Varsayılan alan, Bakırköy'de Ataköy Konakları ile Hava Harp Okulu arasıdır (Ayamama kanalı, sahil, Rauf Orbay Caddesi; yaklaşık 81 ha). Uygulama bu alan için şunları hesaplar:
   - aynı anda kaç drone'un devriyede olacağı ve kaç hazır yedek tutulacağı (güvenlik hedefi),
   - drone sayısına ve şarj yuvasına göre şarj/kalkış istasyonlarının sayısı ve yeri,
@@ -67,7 +67,7 @@ Benzetim 10 saniyelik adımlarla çalışır ve aynı girdiyle her zaman aynı s
 
 ## Dış drone tehdidi: tespit ve önleme
 
-7/24 güvenlik görevinde, alana dışarıdan bir veya birden fazla drone ile saldırı senaryoları benzetilir. Bu bölüm savunma amaçlı bir planlama aracıdır. Saldırgan dronlar yalnızca yön, irtifa, hız, sayı ve radyo yayını gibi genel özelliklerle modellenir.
+7/24 güvenlik görevinde, alana dışarıdan yaklaşan tehditler benzetilir: dronlar, deniz yoluyla gelen tekneler ve kara yoluyla yaklaşan insanlar. Bu bölüm savunma amaçlı bir planlama aracıdır. Tehditler yalnızca yön, irtifa, hız, sayı ve radyo yayını gibi genel özelliklerle modellenir.
 
 **Senaryolar** (kamuya açık karşı-İHA literatüründeki genel tehdit sınıfları):
 
@@ -75,11 +75,16 @@ Benzetim 10 saniyelik adımlarla çalışır ve aynı girdiyle her zaman aynı s
 |---|---|
 | Tekil doğrudan yaklaşma | Tek drone, rastgele yön, 60-110 m, korunan noktaya düz uçuş |
 | Alçak irtifadan sızma | 15-30 m; radar yer yansımasında menzil kaybeder |
-| Sürü (doygunluk) saldırısı | 6-10 drone aynı sektörden; radar iz kapasitesi ve önleyici sayısı zorlanır |
+| Sürü (doygunluk) saldırısı | 6-10 drone aynı sektörden; radar iz kapasitesi ve takip drone sayısı zorlanır |
 | Çok yönlü eş zamanlı saldırı | 3 drone, aralarında yaklaşık 120°, aynı anda |
 | Yem ve asıl saldırı | RF yayan 2 yem drone; 60-90 sn sonra karşı yönden alçak, otonom asıl drone |
 | Keşif, bekleme ve dalış | Sınırın 300 m dışında 2 dk bekleme, sonra dalış |
 | Hızlı sabit kanat | 25-35 m/s, 80-120 m; erken uyarı süresi kısalır |
+| Deniz yoluyla tekne | 1-2 tekne, 8-15 m/s, yalnızca deniz sektöründen gelir ve kıyıya çıkınca sızmış sayılır |
+| Kara yoluyla insan sızması | 1-3 kişi, yaya (1,2-2,2 m/s) veya koşarak (3-4,5 m/s), karadan gelir |
+| Karma saldırı | Karadan bir drone, denizden bir tekne ve karadan iki kişi aynı anda |
+
+**Deniz sektörü:** Teknelerin gelebileceği yön aralığıdır (varsayılan 165° ±65°, ayarlardan değiştirilebilir) ve haritada mavi dilimle gösterilir. İnsanlar bu sektörün dışından, yani karadan gelir. Tekne ve insan RF yaymaz; radar ve EO/IR kamerayla, tekne ayrıca akustik sensörle görülür. Devriye kamerası insanı 250 m içinde görür.
 
 **Tespit katmanı:**
 - Sensörler: radar, RF dedektör, EO/IR kamera, akustik sensör ve devriye dronelarının kameraları. Her sensör mesafeye, irtifaya ve hedefin radyo yayınına bağlı olasılıkla tespit yapar.
@@ -94,26 +99,27 @@ Benzetim 10 saniyelik adımlarla çalışır ve aynı girdiyle her zaman aynı s
 
 Sınıflandırmadan sonra, ayarlanabilir karar süresi dolunca müdahale başlar. İz doğrulandığı hâlde görsel tanımlama yoksa en yakın devriye drone'u tanımlama için yönlendirilir. Bu sırada devriyeden ayrılan süre ölçülür.
 
-**Önleme katmanı:**
-- **RF karıştırıcı:** alan etkilidir, otonom dronlara etkisizdir.
-- **Ağlı önleyici drone:** kesişme noktasına yönelen öncül takip yapar, en fazla üç yakalama denemesi yapar, sonra yeniden donanır.
+**Takip ve önleme katmanı:**
+- **Takip drone:** tehdidi etkisizleştirmez. Her takip dronu yalnızca bir tehdidi izler (bire bir atama); boşta dron yoksa tehdit takipsiz kalır. Tehdit tespit edilir edilmez kalkar, kesişme noktasına yönelerek (öncül takip) tehdide yetişir, sonra tehdidin yaklaşık 30 m arkasında kalıp (tekne ve insanda ayrıca 30 m yukarıda) tehdit bitene kadar (hedefe ulaşma, karıştırmayla iniş veya çekilme) peşinden ayrılmaz. Kamerasıyla tehdidi sürekli görür; bu görüntü iz doğrulama ve sınıflandırmada kullanılır. Tehdit daha hızlıysa temas zayıflar ama takip sürer. Görev bitince istasyonuna döner ve 120 sn sonra yeniden hazır olur.
+- **RF karıştırıcı:** tek etkisizleştirme aracıdır; alan etkilidir, otonom dronlara, teknelere ve insanlara etkisizdir. Bu yüzden tekne ve insan tehditleri tespit edilip izlenir ama durdurulmaz; sızma oranları yüksek çıkar. Burada ölçülen, yere konuşlu müdahale ekibinin ne kadar erken uyarılabildiğidir.
 
 **Yerleşim:** Sensörler ve karıştırıcılar, 36 yaklaşma yönü ve üç tehdit profili (80 m, 25 m ve 25 m otonom) için erken uyarı mesafesini en büyüten açgözlü seçimle yerleştirilir. Kör sektörler kutup grafiğinde gösterilir.
 
 **Ölçüm:** Her senaryo çok sayıda rastgele denemeyle tekrarlanır. Ölçülenler:
 - tespit oranı ve ortalama tespit mesafesi,
 - erken uyarı süresi ve karar süresi,
-- etkisizleştirme ve sızma oranı,
-- yem senaryosunda asıl tehdidin sızma oranı,
+- takip oranı (takip drone yetişen tehditlerin payı), tespitten temasa geçen süre ve temas payı,
+- karıştırmayla etkisizleştirme ve sızma oranı,
+- yem senaryosunda asıl tehdidin takip oranı,
 - devriyeden ayrılan süre,
-- önleyici sayısına göre sızma (duyarlılık analizi).
+- takip drone sayısına göre takip oranı (duyarlılık analizi; tehditlerin %95'ini takip eden en az sayı önerilir).
 
 Sonuç panelindeki oynat düğmesi, o senaryodan örnek bir saldırıyı haritada gösterir.
 
 **İstediğiniz anda saldırı gönderme ve planlama** (haritanın sol üstü):
 - **Rastgele saldırı:** seçili senaryolardan 1-3 dalgayı, birbirinden en az 60° ayrık yönlerden hemen gönderir. Simülasyon 10× hızda oynamaya başlar.
 - **Saldırı planla:** her dalga için senaryo (veya rastgele), geliş yönü (derece, rastgele ya da haritaya tıklayarak), drone sayısı, gecikme ve bağlantı türü (karışık, otonom, RF bağlantılı) seçilir. Saldırı hemen ya da belirli bir simülasyon saatinde (T+sa:dk) başlar. En fazla 8 dalga ve 20 saldırı planlanabilir.
-- Birden çok dalga, aynı anda farklı yerlerden saldırı demektir. Tüm saldırılar tek benzetimde çalışır: sensörler, karıştırıcılar ve önleyici dronlar ortaktır. Önceki saldırıda yeniden donanan önleyici sonrakine hazır olmaz.
+- Birden çok dalga, aynı anda farklı yerlerden saldırı demektir. Tüm saldırılar tek benzetimde çalışır: sensörler, karıştırıcılar ve takip dronları ortaktır. Önceki saldırıda yeniden donanan takip drone sonrakine hazır olmaz.
 - Her tehdidin kendi rastgele akışı vardır; sonradan eklenen saldırı, öncekinin geçmişini değiştirmez.
 - Hızlı oynatmada planlı bir saldırıya yaklaşılınca hız kendiliğinden 10×'e düşer. Her saldırı bitince tespit, etkisizleştirme ve sızma özeti kayda yazılır.
 - Saldırı planları tarayıcıda saklanır ve plan değişince yeni sensör yerleşimiyle yeniden benzetilir.

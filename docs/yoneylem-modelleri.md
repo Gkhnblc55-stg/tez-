@@ -19,8 +19,8 @@ Her modelin sonunda "Koddaki karşılığı" satırı, modelin `uygulama/index.h
 **B. Dış drone saldırısı: tespit ve önleme**
 7. [M7 Sensör ve karıştırıcı yerleşimi (en büyük erken uyarı kapsaması)](#m7-sensör-ve-karıştırıcı-yerleşimi-en-büyük-erken-uyarı-kapsaması)
 8. [M8 Tespit, doğrulama ve sınıflandırma olasılık modeli](#m8-tespit-doğrulama-ve-sınıflandırma-olasılık-modeli)
-9. [M9 Önleyici drone ataması ve kesişme noktası](#m9-önleyici-drone-ataması-ve-kesişme-noktası)
-10. [M10 Önleyici sayısının belirlenmesi (şans kısıtlı model)](#m10-önleyici-sayısının-belirlenmesi-şans-kısıtlı-model)
+9. [M9 Takip drone ataması, yetişme ve izleme](#m9-takip-drone-ataması-yetişme-ve-izleme)
+10. [M10 Takip drone sayısının belirlenmesi (şans kısıtlı model)](#m10-takip-drone-sayısının-belirlenmesi-şans-kısıtlı-model)
 11. [M11 Saldırı senaryosu üretimi ve isteğe bağlı saldırılar](#m11-saldırı-senaryosu-üretimi-ve-isteğe-bağlı-saldırılar)
 
 [Ortak gösterim ve ölçütler](#ortak-gösterim-ve-ölçütler) · [Modeller arası bağlantı](#modeller-arası-bağlantı)
@@ -461,28 +461,30 @@ Doğrulanmış ama görsel tanımlaması olmayan ize en yakın serbest devriye d
 
 ---
 
-## M9 Önleyici drone ataması ve kesişme noktası
+## M9 Takip drone ataması, yetişme ve izleme
+
+Takip dronları tehdidi **etkisizleştirmez**. Görevleri, tespit edilen tehdide yetişmek ve tehdit bitene kadar peşinden ayrılmadan izlemektir (konum bildirimi ve görsel tanımlama). Etkisizleştirme yalnız RF karıştırıcıyla yapılır. Aynı kural drone, tekne ve insan tehditlerine uygulanır; yüzeydeki tehditler (tekne, insan) en az 30 m irtifadan izlenir.
 
 **Kümeler**
-- $U$: önleyici dronlar (istasyonlara dağıtılmış), $u\in U$
-- $\Phi(t)$: $t$ anında müdahale izni almış ($t\ge t^{eng}_\phi$), canlı ve atanmamış tehditler
+- $U$: takip dronları (istasyonlara dağıtılmış), $u\in U$
+- $\Phi(t)$: $t$ anında tespit edilmiş ($t\ge t^{1}_\phi$), canlı ve takip dronu atanmamış tehditler
 
 **Parametreler**
-- $v_I$: önleyici hızı; $p^{net}$: ağla yakalama olasılığı; deneme sayısı en çok 3, denemeler arası 8 s
-- Kalkış 10 s, yeniden donanma 120 s
+- $v_I$: takip drone hızı; kalkış 10 s, yeniden hazırlık 120 s
+- $d^{f}=30$ m: takip mesafesi; $d^{c}=60$ m: temas sınırı
 - $\mathrm{TTG}_\phi(t)$: tehdidin hedefe kalan süresi (time-to-go)
 - RF karıştırıcı: menzil $R_j$, başarı $p^{jam}$, 5 s'de bir dener; otonom tehdide etkisiz
 
 **Karar değişkeni**
-- $x_{u\phi}(t)\in\{0,1\}$: hazır önleyici $u$, $t$ anında tehdit $\phi$'ye atanırsa 1
+- $x_{u\phi}(t)\in\{0,1\}$: hazır takip dronu $u$, $t$ anında tehdit $\phi$'ye atanırsa 1
 
-**Amaç fonksiyonu** (en acil tehdidi önce karşıla; aciliyet, hedefe kalan sürenin tersidir):
+**Amaç fonksiyonu** (en acil tehdidi önce izle; aciliyet, hedefe kalan sürenin tersidir):
 
 $$
 \max \sum_{u}\sum_{\phi\in\Phi(t)} \frac{1}{\mathrm{TTG}_\phi(t)}\, x_{u\phi}(t)
 $$
 
-Pratikte bu, hazır önleyicilerin sırayla $\arg\min_\phi \mathrm{TTG}_\phi$ tehdidine atanmasıdır (en erken bitiş tarihi kuralı).
+Pratikte bu, hazır takip dronlarının sırayla $\arg\min_\phi \mathrm{TTG}_\phi$ tehdidine atanmasıdır (en erken bitiş tarihi kuralı).
 
 **Kısıtlar**
 
@@ -491,10 +493,14 @@ $$
 $$
 
 $$
-x_{u\phi}=0\quad\text{eğer } u \text{ kalkışta, takipte, dönüşte veya yeniden donanmada ise}
+x_{u\phi}=0\quad\text{eğer } u \text{ kalkışta, yetişmede, izlemede, dönüşte veya hazırlıkta ise}
 $$
 
-**Kesişme noktası (öncül takip):** Tehdidin hız vektörü $\mathbf v_\phi$, göreli konum $\mathbf r=\mathbf p_\phi-\mathbf p_u$ olsun. Kesişme süresi $\tau$ şu denklemin en küçük pozitif köküdür:
+$$
+\text{izleme sürer} \iff \phi \text{ canlıdır (atama, tehdit bitene kadar bozulmaz)}
+$$
+
+**Yetişme (öncül takip):** Tehdidin hız vektörü $\mathbf v_\phi$, göreli konum $\mathbf r=\mathbf p_\phi-\mathbf p_u$ olsun. Kesişme süresi $\tau$ şu denklemin en küçük pozitif köküdür:
 
 $$
 \lVert \mathbf r+\mathbf v_\phi\tau\rVert=v_I\,\tau
@@ -502,27 +508,35 @@ $$
 \underbrace{(\lVert\mathbf v_\phi\rVert^2-v_I^2)}_{a}\tau^2+\underbrace{2\,\mathbf r\cdot\mathbf v_\phi}_{b}\,\tau+\underbrace{\lVert\mathbf r\rVert^2}_{c}=0
 $$
 
-Önleyici $\mathbf p_\phi+\mathbf v_\phi\tau$ noktasına yönelir ($0<\tau<120$ s değilse doğrudan tehdide). 20 m içinde yakalama denemesi Bernoulli($p^{net}$) olarak modellenir.
+Takip dronu $\mathbf p_\phi+\mathbf v_\phi\tau$ noktasına yönelir ($0<\tau<120$ s değilse doğrudan tehdide). Aradaki mesafe $d^{c}$ altına inince izleme başlar.
 
-**Ortak kaynak (isteğe bağlı saldırılar):** Birden çok saldırı tek benzetimde çalışır. Önleyiciler, sensörler ve karıştırıcılar tüm saldırılarda ortaktır; önceki saldırıda yeniden donanan önleyici, sonraki saldırı için kullanılamaz.
+**İzleme:** Takip dronu her adımda tehdidin $d^{f}$ arkasındaki noktaya, en çok $v_I$ hızla gider:
 
-**Koddaki karşılığı:** `runSim` içindeki "4) etkisizleştirme" ve "5) önleyici dronlar" blokları, `aimAt`, `stepTo`.
+$$
+\mathbf p_u(t+1)=\mathbf p_u(t)+\min\!\big(v_I,\ \lVert \mathbf q-\mathbf p_u\rVert\big)\frac{\mathbf q-\mathbf p_u}{\lVert \mathbf q-\mathbf p_u\rVert},\qquad \mathbf q=\mathbf p_\phi-d^{f}\,\frac{\mathbf v_\phi}{\lVert\mathbf v_\phi\rVert}
+$$
+
+Aradaki mesafe $d^{c}$ içindeyse o saniye **temas** sayılır ve takip dronunun kamerası tehdidi kesin görür (sınıflandırmaya katkı). Tehdit daha hızlıysa temas zayıflar ama takip bırakılmaz.
+
+**Ortak kaynak (isteğe bağlı saldırılar):** Birden çok saldırı tek benzetimde çalışır. Takip dronları, sensörler ve karıştırıcılar tüm saldırılarda ortaktır; önceki saldırıdan dönüp hazırlanan takip dronu sonraki saldırı için kullanılamaz.
+
+**Koddaki karşılığı:** `runSim` içindeki "4) etkisizleştirme" ve "5) takip dronları" blokları, `aimAt`, `stepTo`, `FOLLOW_M`, `CONTACT_M`.
 
 ---
 
-## M10 Önleyici sayısının belirlenmesi (şans kısıtlı model)
+## M10 Takip drone sayısının belirlenmesi (şans kısıtlı model)
 
 **Kümeler**
-- $\mathcal S$: seçili saldırı senaryoları (tekil, alçak irtifa, sürü, çok yönlü, yem, bekleme, sabit kanat)
+- $\mathcal S$: seçili saldırı senaryoları (tekil, alçak irtifa, sürü, çok yönlü, yem, bekleme, sabit kanat, tekne, insan sızması, karma)
 - $\Omega_s$: her senaryo için rastgele denemeler (yön, irtifa, hız, hedef, otonomluk rastgele)
 
 **Parametreler**
 - $\bar h_s$: senaryo $s$'deki ortalama tehdit sayısı (ağırlık)
-- $\beta=0{,}05$: kabul edilebilir sızma oranı
-- $N^{max}=\min(12,\ N_I^{0}+4)$; $N_I^{0}$: kullanıcının girdiği önleyici sayısı
+- $\gamma=0{,}95$: istenen en düşük takip oranı
+- $N^{max}=\min(12,\ N_I^{0}+4)$; $N_I^{0}$: kullanıcının girdiği takip drone sayısı
 
 **Karar değişkeni**
-- $N_I\in\{0,1,\dots,N^{max}\}$: önleyici drone sayısı
+- $N_I\in\{0,1,\dots,N^{max}\}$: takip drone sayısı
 
 **Amaç fonksiyonu**
 
@@ -530,25 +544,25 @@ $$
 \min\ N_I
 $$
 
-**Kısıt** (şans kısıtı; tehdit sayısıyla ağırlıklı sızma olasılığı):
+**Kısıt** (şans kısıtı; tehdit sayısıyla ağırlıklı takip olasılığı):
 
 $$
-\Lambda(N_I)=\frac{\sum_{s\in\mathcal S}\bar h_s\ \Pr\big[\text{tehdit korunan noktaya ulaşır}\mid s,N_I\big]}{\sum_{s}\bar h_s}\ \le\ \beta
+\Theta(N_I)=\frac{\sum_{s\in\mathcal S}\bar h_s\ \Pr\big[\text{tehdide takip dronu yetişir}\mid s,N_I\big]}{\sum_{s}\bar h_s}\ \ge\ \gamma
 $$
 
 **Çözüm yöntemi:** Olasılık Monte Carlo ile tahmin edilir:
 
 $$
-\hat\Lambda(N_I)=\frac{\sum_s\sum_{\omega\in\Omega_s}\#\{\text{sızan tehdit}\}}{\sum_s\sum_{\omega}\#\{\text{tehdit}\}}
+\hat\Theta(N_I)=\frac{\sum_s\sum_{\omega\in\Omega_s}\#\{\text{takip edilen tehdit}\}}{\sum_s\sum_{\omega}\#\{\text{tehdit}\}}
 $$
 
-$N_I$ küçükten büyüğe taranır; kısıtı sağlayan ilk değer önerilir. Hiçbiri sağlamazsa en büyük değer raporlanır ve "tek başına önleyici artırmak yetmiyor, daha erken tespit ve ikinci bir etkisizleştirme katmanı gerekir" uyarısı verilir. Bu, duyarlılık analizi tablosudur.
+$N_I$ küçükten büyüğe taranır; kısıtı sağlayan ilk değer önerilir. Hiçbiri sağlamazsa en büyük değer raporlanır ve daha erken tespit veya daha hızlı takip dronu önerilir. Bu, duyarlılık analizi tablosudur.
 
 **Senaryo başına ölçütler** (her biri $\Omega_s$ üzerinden ortalama):
 - tespit oranı, tespit mesafesi $\mathbb E[d(t^{1})]$, erken uyarı $\mathbb E[W]$
-- etkisizleştirme ve sızma oranı, hiç sızmasız deneme oranı
-- yem senaryosunda asıl tehdidin sızma oranı
-- otonom tehdit sızma oranı, devriye kaybı
+- takip oranı, tespitten temasa ortalama süre, temas payı (izleme süresinin ne kadarında $d^{c}$ içinde kalındığı)
+- karıştırmayla etkisizleştirme ve sızma oranı
+- yem senaryosunda asıl tehdidin takip oranı, otonom tehdit sızma oranı, devriye kaybı
 
 **Koddaki karşılığı:** `agg`, `sensitivity`, `recommendedInterceptors` (`planDefense` içinde).
 
@@ -562,9 +576,9 @@ Bu bölüm M9 ve M10'deki $\Omega$ kümesini tanımlar: savunma modelinin "talep
 
 | Parametre | Anlamı | Aralık |
 |---|---|---|
-| $\sigma_w$ | senaryo türü | 7 tür veya rastgele |
+| $\sigma_w$ | senaryo türü | 10 tür veya rastgele |
 | $\theta_w$ | geliş yönü (merkeze göre) | $[0,360)$ veya rastgele, haritadan seçilebilir |
-| $n_w$ | drone sayısı | 1-20 veya senaryo varsayılanı |
+| $n_w$ | tehdit sayısı | 1-20 veya senaryo varsayılanı |
 | $\delta_w$ | gecikme | 0-1800 s |
 | $a_w$ | bağlantı | karışık (%$p^{auto}$ otonom), otonom, RF bağlantılı |
 
@@ -573,6 +587,8 @@ Tehdit $\phi$'nin doğma noktası, yanal kayması $\ell_\phi$ ile şöyledir:
 $$
 \mathbf p_\phi(0)=C+R^{s}\,u(\theta_\phi)+\ell_\phi\,u^{\perp}(\theta_\phi)
 $$
+
+**Tehdit türü** $\kappa_\phi\in\{\text{drone},\text{tekne},\text{insan}\}$. Deniz sektörü $\Theta^{deniz}=[\theta^{d}-w^{d}/2,\ \theta^{d}+w^{d}/2]$ (varsayılan $\theta^{d}=165^\circ$, $w^{d}=130^\circ$). Tekne için $\theta_\phi\in\Theta^{deniz}$, insan için $\theta_\phi\notin\Theta^{deniz}$ zorlanır; istenen yön uygun değilse en yakın sektör sınırına kırpılır. Tekne ve insan yüzeyde hareket eder ($z=0$) ve RF yaymaz. Hızlar: tekne $v\sim U(8,15)$ m/s; insan %70 olasılıkla $U(1{,}2;\,2{,}2)$, %30 olasılıkla $U(3;\,4{,}5)$ m/s. Tekne kıyı çizgisine (rotasının alan sınırı $\partial P$ ile kesişimi) ulaştığında sızmış sayılır. Sensör etkin menzilleri türe göre çarpanla ölçeklenir: tekne için radar ×1,1, EO ×1,3, akustik ×2; insan için radar ×0,3, EO ×0,5; diğer sensörler 0.
 
 Başlangıç anı $t_0^{a}+\delta_w+\xi_\phi$ olur; $\xi_\phi$ senaryoya özgü küçük dağılmadır. Hedef korunan noktalardan rastgele seçilir: istasyonlar, alan merkezi, ilgi noktaları.
 
@@ -603,8 +619,8 @@ flowchart LR
   M5 -->|istasyonlar, devriye çizelgesi| M7[M7 Sensör yerleşimi]
   M7 --> M8[M8 Tespit süreci]
   M11[M11 Saldırı senaryoları] --> M8
-  M8 --> M9[M9 Önleyici ataması]
-  M9 --> M10[M10 Önleyici sayısı]
+  M8 --> M9[M9 Takip ataması ve izleme]
+  M9 --> M10[M10 Takip drone sayısı]
   M9 -.devriye kaybı.-> M5
 ```
 

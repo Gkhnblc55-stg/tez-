@@ -378,15 +378,18 @@ test('Savunma: otonom tehditleri RF dedektör göremez, karıştırıcı etkisiz
   assert.strictEqual(s.byEffector.jammer, 0);
 });
 
-test('Savunma: sürü saldırısında önleyici sayısı arttıkça sızma azalır', () => {
+test('Savunma: takip drone sayısı arttıkça takip edilen tehdit oranı artar', () => {
   const few = sc(Engine.planMission(defIn({ scenarios: ['swarm'], interceptors: 0, jammers: 0 })), 'swarm');
   const many = sc(Engine.planMission(defIn({ scenarios: ['swarm'], interceptors: 8, jammers: 0 })), 'swarm');
-  assert.ok(many.leakRate < few.leakRate, `8 önleyici ${many.leakRate} / 0 önleyici ${few.leakRate}`);
+  assert.strictEqual(few.trackRate, 0);
+  assert.ok(many.trackRate > few.trackRate, `8 takip drone'u ${many.trackRate} / 0 ${few.trackRate}`);
 });
 
-test('Savunma: yem dronlu saldırıda asıl tehdidin sızma oranı tekil saldırıdan düşük değildir', () => {
-  const r = Engine.planMission(defIn({ scenarios: ['direct', 'decoy'], interceptors: 2, jammers: 0 }));
-  assert.ok(sc(r, 'decoy').mainLeakRate >= sc(r, 'direct').leakRate, `yem ${sc(r, 'decoy').mainLeakRate} / tekil ${sc(r, 'direct').leakRate}`);
+test('Savunma: takip dronları tehdidi etkisizleştirmez (karıştırıcı yokken etkisiz tehdit olmaz)', () => {
+  const s = sc(Engine.planMission(defIn({ scenarios: ['direct', 'swarm'], interceptors: 6, jammers: 0 })), 'direct');
+  assert.strictEqual(s.neutralRate, 0);
+  assert.ok(s.trackRate > 0.8, 'takip ' + s.trackRate);
+  assert.ok(s.contactRate > 0.8 && s.contactRate <= 1, 'temas ' + s.contactRate);
 });
 
 test('Savunma: her senaryo için oynatılabilir temsilî saldırı ve olay kaydı üretilir', () => {
@@ -398,11 +401,12 @@ test('Savunma: her senaryo için oynatılabilir temsilî saldırı ve olay kayd�
   });
 });
 
-test('Savunma: önleyici sayısına göre duyarlılık analizi verilir', () => {
+test('Savunma: takip drone sayısına göre duyarlılık analizi verilir', () => {
   const r = Engine.planMission(defIn());
   assert.ok(r.defense.sensitivity.length >= 3);
   const f = r.defense.sensitivity;
-  assert.ok(f[f.length - 1].leakRate <= f[0].leakRate, 'daha çok önleyiciyle sızma artmamalı');
+  assert.strictEqual(f[0].trackRate, 0);
+  assert.ok(f[f.length - 1].trackRate >= f[0].trackRate, 'daha çok takip dronuyla takip oranı düşmemeli');
 });
 
 test('Savunma: tüm senaryolar dahil ek hesap 2,5 saniyenin altında', () => {
@@ -446,6 +450,23 @@ test('Saldırı: planlanan iki dalga aynı anda karşı yönlerden gelir', () =>
   assert.strictEqual(r.attacks.length, 1);
   assert.strictEqual(r.attacks[0].threats, 2);
   assert.strictEqual(r.attacks[0].neutral + r.attacks[0].leak + r.attacks[0].other, 2);
+  assert.ok(r.attacks[0].tracked >= 0 && r.attacks[0].tracked <= 2);
+});
+
+test('Saldırı: takip drone u tespit edilen tehdide yetişir ve tehdit bitene kadar peşinden ayrılmaz', () => {
+  const g1 = Object.assign({}, GEO, { DF: Object.assign({}, GEO.DF, { interceptors: 1, jammers: 0 }), jammers: [] });
+  const r = Engine.simulateAttacks(g1, [{ t0: 0, seed: 21, waves: [{ scenario: 'direct', bearing: 90, auto: 'yes' }] }], PAT);
+  const th = r.threats[0], it = r.interceptors[0];
+  assert.ok(it, 'takip drone u kalkmadı');
+  const ev = r.events.find((e) => /TAKİP BAŞLADI/.test(e.msg));
+  assert.ok(ev, 'takip başlamadı');
+  assert.ok(!r.events.some((e) => /ETKİSİZ/.test(e.msg)), 'takip dronu etkisizleştirmemeli');
+  assert.strictEqual(th.fate, 'hit');
+  const tEnd = th.timeline[th.timeline.length - 1].t;
+  const thAt = (t) => th.timeline.find((s) => s.t === t);
+  const pairs = it.timeline.filter((s) => s.t >= ev.t && s.t < tEnd).map((s) => [s, thAt(s.t)]).filter((p) => p[1]);
+  assert.ok(pairs.length > 5, 'yeterli örnek yok');
+  pairs.forEach(([a, b]) => assert.ok(Math.hypot(a.x - b.x, a.y - b.y) <= 80, 'takip mesafesi ' + Math.hypot(a.x - b.x, a.y - b.y)));
 });
 
 test('Saldırı: dalga sayısı, gecikme ve otonomluk ayarı uygulanır', () => {
@@ -470,12 +491,77 @@ test('Saldırı: sonradan eklenen saldırı önceki saldırının geçmişini de
   assert.ok(two.threats.some((t) => t.attack === 1));
 });
 
-test('Saldırı: önleyiciler saldırılar arasında ortaktır', () => {
+test('Saldırı: takip dronları saldırılar arasında ortaktır', () => {
   const g1 = Object.assign({}, GEO, { DF: Object.assign({}, GEO.DF, { interceptors: 1, jammers: 0 }), jammers: [] });
   const A = { t0: 0, seed: 1, waves: [{ scenario: 'direct', bearing: 0, auto: 'yes' }] };
   const B = { t0: 0, seed: 2, waves: [{ scenario: 'direct', bearing: 180, auto: 'yes' }] };
   const r = Engine.simulateAttacks(g1, [A, B], PAT);
   assert.strictEqual(r.interceptors.length, 1, 'tek önleyici iki saldırıya da hizmet eder');
+});
+
+// Drone dışı tehditler: deniz yoluyla tekne, kara yoluyla insan
+const SEA = GEO.DF.seaBearing, SEAW = GEO.DF.seaWidth;
+const inSea = (b) => angDiff(b, SEA) <= SEAW / 2 + 1;
+const speedOf = (tl) => { let best = 0; for (let i = 1; i < tl.length; i++) { const dt = tl[i].t - tl[i - 1].t; if (dt > 0 && tl[i].k === 'move' && tl[i - 1].k === 'move') best = Math.max(best, Math.hypot(tl[i].x - tl[i - 1].x, tl[i].y - tl[i - 1].y) / dt); } return best; };
+
+test('Tehdit: deniz yoluyla tekne yalnız deniz sektöründen gelir, yüzeyde kalır, RF ve karıştırıcı etkisizdir', () => {
+  assert.ok(Number.isFinite(SEA) && SEAW > 0, 'deniz yönü parametresi yok');
+  const r = Engine.simulateAttacks(GEO, [{ t0: 0, seed: 31, waves: [{ scenario: 'boat', count: 2, bearing: (SEA + 180) % 360 }] }], PAT);
+  assert.strictEqual(r.threats.length, 2);
+  r.threats.forEach((th) => {
+    assert.strictEqual(th.kind, 'boat');
+    assert.ok(inSea(bearingOf(th.timeline[0])), 'tekne kara yönünden geldi: ' + bearingOf(th.timeline[0]));
+    assert.ok(th.timeline.every((p) => p.z === 0), 'tekne yüzeyde olmalı');
+    assert.ok(th.by !== 'jammer');
+  });
+  assert.ok(!r.events.some((e) => /RF dedektör/.test(e.msg)), 'RF dedektör tekneyi görmemeli');
+});
+
+test('Tehdit: insan sızması kara tarafından yürüyerek gelir ve sensör ya da devriye ile tespit edilir', () => {
+  const r = Engine.simulateAttacks(GEO, [{ t0: 0, seed: 41, waves: [{ scenario: 'intruder', count: 3, bearing: SEA }] }], PAT);
+  assert.strictEqual(r.threats.length, 3);
+  r.threats.forEach((th) => {
+    assert.strictEqual(th.kind, 'human');
+    assert.ok(!inSea(bearingOf(th.timeline[0])), 'insan denizden geldi');
+    const v = speedOf(th.timeline);
+    assert.ok(v > 0.5 && v <= 5.5, 'insan hızı ' + v);
+  });
+  assert.ok(r.attacks[0].detected >= 1, 'insan hiç tespit edilmedi');
+});
+
+test('Takip: her takip dronu tek bir tehdidi izler, bir tehdidi tek dron izler; yüzey tehdidini yakından takip eder', () => {
+  const g = Object.assign({}, GEO, { DF: Object.assign({}, GEO.DF, { interceptors: 6, jammers: 0 }), jammers: [] });
+  const r = Engine.simulateAttacks(g, [{ t0: 0, seed: 51, waves: [{ scenario: 'combined' }] }], PAT);
+  const kinds = new Set(r.threats.map((t) => t.kind));
+  ['drone', 'boat', 'human'].forEach((k) => assert.ok(kinds.has(k), k + ' yok'));
+  const starts = r.events.filter((e) => /TAKİP: /.test(e.msg)).map((e) => e.msg.match(/TAKİP: (\S+) (.+) için kalkıyor/)).filter(Boolean);
+  assert.ok(starts.length >= 3, 'takip başlamadı');
+  // aynı tehdide iki dron gönderilmez; bir dron aynı anda iki tehdit izlemez
+  const perThreat = {}; starts.forEach((m) => { perThreat[m[2]] = (perThreat[m[2]] || 0) + 1; });
+  Object.entries(perThreat).forEach(([k, n]) => assert.strictEqual(n, 1, k + ' için ' + n + ' takip dronu'));
+  r.interceptors.forEach((it) => assert.ok(Array.isArray(it.targets) && it.targets.length >= 1, 'hedef listesi yok'));
+  // tekne ve insanı izleyen dron yerden yüksekte ve 80 m içinde kalır
+  const surf = r.threats.filter((t) => t.kind !== 'drone' && t.tracked);
+  assert.ok(surf.length >= 1, 'yüzey tehdidi takip edilmedi');
+  surf.forEach((th) => {
+    const it = r.interceptors.find((x) => x.targets.includes(th.name));
+    const ev = r.events.find((e) => e.msg.includes('TAKİP BAŞLADI') && e.msg.includes(it.name + ' ' + th.name + ' '));
+    assert.ok(ev, th.name + ' takip başlangıcı yok');
+    const tEnd = th.timeline[th.timeline.length - 1].t;
+    const pairs = it.timeline.filter((p) => p.t >= ev.t && p.t < tEnd).map((p) => [p, th.timeline.find((q) => q.t === p.t)]).filter((p) => p[1]);
+    assert.ok(pairs.length > 3, th.name + ' örnek yok');
+    pairs.forEach(([a, b]) => { assert.ok(Math.hypot(a.x - b.x, a.y - b.y) <= 80, 'mesafe'); assert.ok(a.z >= 20, 'irtifa ' + a.z); });
+  });
+});
+
+test('Savunma: tekne, insan ve karma senaryolar planda benzetilir', () => {
+  const r = Engine.planMission(defIn({ scenarios: ['boat', 'intruder', 'combined'] }));
+  ['boat', 'intruder', 'combined'].forEach((id) => {
+    const x = sc(r, id);
+    assert.ok(x && x.threatsPerRun >= 1, id + ' yok');
+    if (id !== 'combined') assert.strictEqual(x.seenBy.rf, 0, id + ' RF ile görülmemeli');
+    assert.ok(x.trackRate > 0, id + ' takip yok');
+  });
 });
 
 test('Saldırı: saatler arayla planlanan saldırılar hızlı hesaplanır', () => {
