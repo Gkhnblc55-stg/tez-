@@ -142,7 +142,8 @@ Dayanılan kaynaklar:
 | `araclar/csp-guncelle.js` | `index.html` içindeki betikler değişince güvenlik politikasındaki (CSP) özetleri yeniler (`npm run csp`). |
 | `sunucu.js` | Yalnızca `uygulama/` klasörünü ve yalnızca bu bilgisayara (127.0.0.1) sunan küçük yerel sunucu. |
 | `kurulum.ps1` | `1_KUR_VE_CALISTIR.bat` tarafından çalıştırılan kurulum betiği. |
-| `docs/` | README görselleri. |
+| `docs/` | README görselleri, yöneylem modelleri ve simülasyon rehberi. |
+| `analizler/devriye-maliyet/` | Çevre devriyesinde drone sayısına göre 30 sn ziyaret hedefi ve günlük maliyet analizi: [NOTLAR.md](analizler/devriye-maliyet/NOTLAR.md), betik ve ham sonuçlar. |
 
 ## Geliştirme notları
 
