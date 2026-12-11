@@ -30,12 +30,12 @@ Uygulama üç soruyu birlikte yanıtlar:
 
 ```mermaid
 flowchart TB
-  G[Girdiler: alan sınırı, filo, rüzgâr,<br/>sensör ve takip drone sayısı] --> Y[Yerleşim<br/>p-medyan, kapsama]
+  G[Girdiler: alan sınırı, filo, rüzgâr,<br/>sensör ve emniyet stoğu sayısı] --> Y[Yerleşim<br/>p-medyan, kapsama]
   Y --> B[Benzetim<br/>24 saat, 10 sn adım,<br/>belirlenimci]
   B --> K{Karşılaştırma<br/>sözlükbilimsel seçim}
   K -->|en güvenli düzen| S[Seçilen plan]
   S --> D[Saldırı benzetimi<br/>tespit, sınıflandırma, önleme]
-  D --> R[Sonuçlar ve öneriler<br/>kapsama, takip oranı, takip drone sayısı]
+  D --> R[Sonuçlar ve öneriler<br/>kapsama, takip oranı, emniyet stoğu sayısı]
 ```
 
 Uygulama bir **karar destek sistemidir**: en iyi düzeni kesin olarak ispatlamaz. Aday düzenleri üretir, her birini 24 saat benzetir ve güvenliği en yüksek olanı seçer. Devriye benzetimi belirlenimcidir (aynı girdi her zaman aynı sonucu verir); rastgelelik yalnız dış saldırı benzetiminde vardır.
@@ -55,13 +55,13 @@ Uygulama bir **karar destek sistemidir**: en iyi düzeni kesin olarak ispatlamaz
 | 7 | **Yedek parça ve emniyet stoğu mantığı** | Hazır yedek drone ve yedek bataryalar | Envanter (Stok) Yönetimi |
 | 8 | **Rotalama: GSP, en yakın komşu ve 2-opt** | Alan tarama ve noktasal kontrol turları | Araç Rotalama, Kombinatoryal Optimizasyon |
 | 9 | **Kapsama yol planlaması** | Biçerdöver (gidiş geliş) şeritleri, iç içe devriye halkaları | Rotalama, Robotik yol planlama |
-| 10 | **Çizelgeleme ve dağıtım kuralları** | Görev devri (sıcak devir), en acil tehdide takip dronu atama | Çizelgeleme |
+| 10 | **Çizelgeleme ve dağıtım kuralları** | Görev devri (sıcak devir), en acil tehdide en yakın devriye dronunu atama, boşalan yere stok drone | Çizelgeleme |
 | 11 | **Atama problemi** | Drone ile arsa/kalkış noktası, drone ile istasyon eşleştirme | Yöneylem Araştırması |
 | 12 | **Çok amaçlı karar verme** | Sözlükbilimsel seçim (güvenlik önce); enerji ve süre dengesi | Çok Kriterli Karar Verme |
 | 13 | **Sezgisel yöntemler** | Açgözlü seçim, takas iyileştirmesi, yerel arama | Sezgisel Optimizasyon |
 | 14 | **Performans göstergeleri** | Kapsama, tam kapsama, en uzun boşluk, yedek bulunurluğu, müdahale süresi, sızma oranı | İstatistik, Performans Ölçümü |
-| 15 | **Şans kısıtlı karar** | "Tehditlerin en az %95'ini takip edecek en az takip drone sayısı" | Stokastik Programlama |
-| 16 | **Duyarlılık analizi** | Takip drone sayısına göre takip oranı tablosu | Yöneylem Araştırması |
+| 15 | **Şans kısıtlı karar** | "Takibe ayrılan dronların en az %95'inin yerine geçecek en az emniyet stoğu" | Stokastik Programlama |
+| 16 | **Duyarlılık analizi** | Emniyet stoğu sayısına göre yerine geçme oranı ve devriye boşluğu tablosu | Yöneylem Araştırması |
 
 ---
 
@@ -89,7 +89,7 @@ Her başlıkta önce kavram, sonra **uygulamadaki karşılığı** verilmiştir.
 | **Isınma süresi** | Başlangıçtaki boş sistem dönemi; ölçüme katılmaz | İlk kalkışlar tamamlanana kadar (en çok 30 dk) |
 | **Deneme (koşu, replikasyon)** | Aynı modelin farklı rastgele sayılarla tekrarı | Devriye benzetimi belirlenimci olduğu için düzen başına 1 koşu; saldırı türü başına 20 deneme |
 | **Tohum (seed)** | Rastgele sayı üretecinin başlangıcı; aynı tohum aynı sonucu verir | Dış tehdit ayarlarındaki tohum (yalnız saldırı benzetiminde) |
-| **Ortak rastgele sayılar** | Karşılaştırılan seçenekleri aynı senaryolarla denemek | Saldırı benzetiminde her takip drone sayısı aynı tehdit tohumlarıyla denenir; fark şanstan değil düzenden gelir |
+| **Ortak rastgele sayılar** | Karşılaştırılan seçenekleri aynı senaryolarla denemek | Saldırı benzetiminde her emniyet stoğu sayısı aynı tehdit tohumlarıyla denenir; fark şanstan değil düzenden gelir |
 | Doğrulama ve geçerleme | Model doğru mu kodlandı, gerçeği yansıtıyor mu? | 57 otomatik test (`npm test`); gerçek veriyle geçerleme kullanıcıya bırakılmıştır |
 
 ### 3.3 Yedeklilik
@@ -133,8 +133,8 @@ Uygulamada bir dronun etkin kapasitesi doğrudan görev oranıdır: $\kappa=\del
 
 - **Dağıtım kuralı (dispatching rule):** Her an basit bir kurala göre karar verilir. Uygulamada iki kural vardır:
   - **Görev devri:** Görevdeki dronun ayrılmaya kalan süresi, en yakın hazır yedeğin varış süresi + devir payını (3 dk) geçmeyecek duruma gelince yedek kalkar. Böylece yuva boş kalmaz (sıcak devir).
-  - **Takip dronu ataması:** Hazır takip dronu, tespit edilen ve hedefe en az süresi kalan tehdide atanır; tehdit bitene kadar onu bırakmaz. Bu, çizelgelemedeki **en erken bitiş tarihi (EDD)** kuralının karşılığıdır.
-- **Atama problemi:** Her işe bir kaynak. Uygulamada drone ile arsa ve kalkış noktası (alan tarama), drone ile istasyon (devriye), takip dronu ile tehdit (savunma) atamaları vardır.
+  - **Takip ataması:** Tespit edilen tehditler hedefe kalan süreye göre sıralanır; her birine en yakın boştaki devriye dronu atanır ve tehdit bitene kadar onu bırakmaz. Boşalan devriye yerine emniyet stoğu drone gönderilir. Bu, çizelgelemedeki **en erken bitiş tarihi (EDD)** kuralının karşılığıdır.
+- **Atama problemi:** Her işe bir kaynak. Uygulamada drone ile arsa ve kalkış noktası (alan tarama), drone ile istasyon (devriye), devriye dronu ile tehdit ve stok dron ile boşalan devriye yeri (savunma) atamaları vardır.
 
 ### 3.8 Çok amaçlı karar verme
 
@@ -143,7 +143,7 @@ Uygulamada bir dronun etkin kapasitesi doğrudan görev oranıdır: $\kappa=\del
 | **Sözlükbilimsel (öncelik sıralı)** | Önce 1. amaç; eşitse 2. amaç... | İstasyon sayısı seçimi: (1) kapsama, (2) hazır yedek, (3) enerji, (4) istasyon sayısı |
 | **Ağırlıklı geometrik ortalama** | $E^{1-\lambda}\,T^{\lambda}$; logaritmada $(1-\lambda)\ln E+\lambda\ln T$ | Alan taramada enerji ile süre dengesi; "Öncelik" sürgüsü $\lambda$'yı belirler |
 | Ceza yöntemi | Kısıt ihlaline amaçta ceza | Sürekli gözlemde tekrar aralığı aşılırsa ceza |
-| Pareto (baskın olmayan) çözüm | Bir amacı kötüleştirmeden diğeri iyileşemiyorsa | Takip drone sayısı ve takip oranı tablosu bir Pareto eğrisi gibi okunur |
+| Pareto (baskın olmayan) çözüm | Bir amacı kötüleştirmeden diğeri iyileşemiyorsa | Emniyet stoğu sayısı ve devriye boşluğu tablosu bir Pareto eğrisi gibi okunur |
 
 Logaritma kullanılmasının nedeni, Wh ile saniyenin farklı birimler olmasıdır. Logaritmada yüzde değişimler karşılaştırılır, birim sorun olmaz.
 
@@ -163,7 +163,7 @@ Logaritma kullanılmasının nedeni, Wh ile saniyenin farklı birimler olmasıd�
 | GSD (yer örnekleme aralığı) | Görüntüde 1 pikselin yerdeki karşılığı | İstenen GSD'den uçuş irtifası bulunur |
 | Kamera izi | Kameranın yerde gördüğü genişlik | Şerit aralığı ve devriye halkaları buna göre |
 | Sensör menzili | Radar alçak irtifada kör noktalara düşer; RF dedektör otonom dronu duymaz | Etkin menzil irtifaya ve otonomluğa göre küçülür |
-| Öncül takip (lead pursuit) | Hedefin olacağı yere yönelmek | Takip dronu, tehdide yetişeceği kesişme noktasını ikinci derece denklemle bulur |
+| Öncül takip (lead pursuit) | Hedefin olacağı yere yönelmek | Takibe ayrılan devriye dronu, tehdide yetişeceği kesişme noktasını ikinci derece denklemle bulur |
 
 ---
 
@@ -201,17 +201,17 @@ flowchart LR
   B --> C[Doğrulama<br/>2 sensör, 3 radar izi<br/>veya RF/EO/devriye]
   C --> D[Sınıflandırma<br/>görsel/RF imza<br/>veya sınır ihlali]
   D --> E[Karar süresi<br/>varsayılan 15 sn]
-  B --> T[Takip dronu kalkar<br/>yetişir, 30 m arkadan<br/>tehdit bitene kadar izler]
+  B --> T[En yakın devriye dronu ayrılır<br/>yetişir, 30 m arkadan izler;<br/>yerine stok drone geçer]
   E --> F[Önleme<br/>RF karıştırıcı]
   F --> G{Sonuç}
   G -->|karıştırıldı| H[Etkisiz]
   G -->|hedefe ulaştı| I[Sızma]
 ```
 
-- **Erken uyarı süresi:** İlk tespit anında tehdidin hedefe kalan süresi. Bu süre, doğrulama + sınıflandırma + karar süresinden kısaysa tehdit karıştırılamadan sızar. Takip dronu tehdidi durdurmaz; sızan tehdidin de konumunu sonuna kadar bildirir.
-- **Doygunluk:** Sürü saldırısında takip drone sayısı ve radar iz kapasitesi yetmeyebilir.
-- **Yem taktiği:** Takip dronları yem dronlara bağlanınca asıl tehdit takipsiz kalabilir.
-- **Ortak kaynak:** Siz birden çok saldırı gönderdiğinizde hepsi aynı sensör ve takip dronlarını paylaşır. Dönüp hazırlanan takip dronu (120 s) sonraki saldırıya hazır değildir.
+- **Erken uyarı süresi:** İlk tespit anında tehdidin hedefe kalan süresi. Bu süre, doğrulama + sınıflandırma + karar süresinden kısaysa tehdit karıştırılamadan sızar. Takip eden devriye dronu tehdidi durdurmaz; sızan tehdidin de konumunu sonuna kadar bildirir.
+- **Doygunluk:** Sürü saldırısında devriyedeki drone sayısı ve radar iz kapasitesi yetmeyebilir; her devriye dronu yalnız bir tehdidi izler.
+- **Yem taktiği:** Devriye dronları yem dronlara bağlanınca asıl tehdit takipsiz kalabilir.
+- **Ortak kaynak:** Siz birden çok saldırı gönderdiğinizde hepsi aynı sensörleri, devriye dronlarını ve emniyet stoğunu paylaşır. Dönüp hazırlanan stok drone (120 s) sonraki saldırıya hazır değildir.
 
 ---
 
@@ -238,14 +238,15 @@ flowchart LR
 | **Tespit oranı** | Tespit edilen tehditlerin payı | %100'e yakın |
 | Tespit mesafesi | İlk tespitte tehdidin hedefe uzaklığı | Uzun |
 | **Erken uyarı** | İlk tespitte hedefe kalan uçuş süresi | Uzun |
-| **Takip oranı** | Takip dronunun yetişip izlediği tehdit payı | %95 ve üstü |
+| **Takip oranı** | Devriye dronunun yetişip izlediği tehdit payı | %95 ve üstü |
+| **Yerine geçme oranı** | Takibe ayrılan dronların yerine stok drone geçen payı | %95 ve üstü |
 | Temas payı | İzleme süresinin takip mesafesinde (60 m içinde) geçen kısmı | Yüksek |
 | Etkisizleştirme oranı | RF karıştırmayla durdurulan tehdit payı | Yüksek |
 | **Sızma oranı** | Korunan noktaya ulaşan tehdit payı | %5'in altı |
 | Asıl tehdit sızması (yem) | Yem senaryosunda asıl dronun sızma payı | Düşük |
-| Devriyeden ayrılan süre | Görsel tanımlama için yönlendirilen devriyenin kaybı | Kısa |
+| Devriye boşluğu | Takibe ayrılan dronun yeri boş kaldığı süre (stok drone gelene kadar) | Kısa |
 | Kör sektörler (kutup grafiği) | İçe çöken yönler geç fark edilir | Dairesel, dolgun şekil |
-| Takip duyarlılığı | Takip drone sayısına göre takip oranı; yeşil çubuk %95 ve üstü | Önerilen sayı |
+| Stok duyarlılığı | Emniyet stoğu sayısına göre yerine geçme oranı; yeşil çubuk %95 ve üstü | Önerilen sayı |
 
 ---
 
@@ -260,8 +261,8 @@ flowchart LR
 | Görev devri payı | Devirde boşluk riski azalır; dronlar daha erken döner, enerji artar |
 | Benzetim süresi | Daha uzun dönem gözlenir; sonuç belirlenimci olduğu için değişkenlik yoktur |
 | Sensör sayısı | Tespit mesafesi ve erken uyarı artar; kör sektör daralır |
-| Takip drone | Takip edilen tehdit oranı artar (azalan getiriyle); sızmayı değiştirmez |
-| Takip drone hızı | Hızlı tehditlerde temas payı artar |
+| Emniyet stoğu drone | Yerine geçme oranı artar, devriye boşluğu azalır; takip oranını ve sızmayı değiştirmez |
+| Takip ve geçiş hızı | Hızlı tehditlerde temas payı artar; stok dron boşalan yere daha çabuk varır |
 | Karar süresi | Uzadıkça sızma artar |
 | Otonom tehdit payı | RF dedektör ve karıştırıcı işe yaramaz; sızma artar |
 | Radar iz kapasitesi | Sürü saldırısında tespit iyileşir |
@@ -278,11 +279,11 @@ Her deneyde tek bir parametreyi değiştirin, diğerlerini varsayılanda bırak�
 | 2 | **Aynı anda devriyedeki drone sayısını 2'den 3'e çıkarın** | Tekrar ziyaret süresi kısalır; filo yetmezse kapsama düşer, en uzun boşluk uzar |
 | 3 | **Şarj yuvasını 3'ten 1'e indirin** | Şarj kuyruğu darboğaz olur; istasyon sayısı artar |
 | 4 | **Saldırı tohumunu değiştirin** | Aynı savunma farklı saldırı senaryolarında farklı sonuç verir; neden çok deneme gerektiğini görürsünüz |
-| 5 | **Takip drone sayısını 0, 3, 8 yapın** | Takip oranı artar ama azalan getiriyle; sızma değişmez çünkü takip dronu durdurmaz |
+| 5 | **Emniyet stoğunu 0, 1, 3 yapın** | 0'da her takipte devriye boşluğu oluşur; stok arttıkça boşluk azalır, takip oranı ve sızma değişmez |
 | 6 | **Karar süresini 15'ten 60 saniyeye çıkarın** | Erken uyarı yetmez, sızma artar; insan karar süresinin etkisi |
 | 7 | **Otonom tehdit payını %100 yapın** | RF dedektör ve karıştırıcı etkisizleşir; kutup grafiğindeki kırmızı çizgi |
-| 8 | **Saldırı planlayıcıyla aynı anda 3 yönden sürü gönderin** | Takip dronları paylaşıldığı için bazı tehditler takipsiz kalır; tek saldırıyla karşılaştırın |
-| 9 | **Karma saldırıyı (drone, tekne, insan) oynatın** | Her takip dronu yalnız bir tehdide bağlanır; tekne ve insan izlenir ama karıştırıcı onları durduramaz, sızma oranı yüksek kalır |
+| 8 | **Saldırı planlayıcıyla aynı anda 3 yönden sürü gönderin** | Devriye dronları ve stok paylaşıldığı için bazı tehditler takipsiz, bazı devriye yerleri boş kalır; tek saldırıyla karşılaştırın |
+| 9 | **Karma saldırıyı (drone, tekne, insan) çevre devriyesinde oynatın** | Her devriye dronu yalnız bir tehdide bağlanır, yerine stok drone geçer; tekne ve insan izlenir ama karıştırıcı onları durduramaz, sızma oranı yüksek kalır |
 
 ---
 
@@ -296,7 +297,7 @@ Simülasyonu yorumlarken şu basitleştirmeleri bilmek gerekir:
 - **Arıza ve bakım yok:** Dronlar arızalanmaz, tamir ve kurtarma süreci modellenmez; filo kapasitesi yalnız batarya, şarj ve görev oranıyla belirlenir. Gerçek işletmede arızalar kapsamayı düşürebilir.
 - **Sabit devriye hızı:** Çevre devriyesinde hız kontrolü yoktur; aralıklar yalnız en büyük boşluğa katılma kuralıyla düzenlenir.
 - **Sensör modeli kabadır:** Menziller ve olasılıklar yaklaşık varsayılan değerlerdir; gerçek ürün verisiyle değiştirilmelidir.
-- **Tehdit davranışı basittir:** Saldırgan dronlar düz uçar, takip dronundan kaçış manevrası yapmaz.
+- **Tehdit davranışı basittir:** Saldırgan dronlar düz uçar, kendisini takip eden dronundan kaçış manevrası yapmaz.
 - **Sezgisel çözüm:** Yerleşim ve atama sezgisel yöntemlerle bulunur; en iyi çözüm garanti edilmez.
 - **Deneme sayısı sınırlıdır:** Saldırı benzetiminde 20 deneme hızlı sonuç verir ama güven aralığı geniştir. Tez için deneme sayısını artırmak önerilir.
 - **Hukuki not:** RF karıştırma ve fiziksel önleme yalnız yetkili birimlerce kullanılabilir; benzetim planlama ve eğitim amaçlıdır.
@@ -321,7 +322,7 @@ Tüm hesap `uygulama/index.html` içindeki `<script id="motor">` bölümündedir
 | `runSecurity` | 24 saatlik devriye benzetimi | Benzetim, kuyruk, dağıtım kuralı |
 | `planSecurity` | Düzenleri üretir, her birini benzetir, en güvenliyi seçer | Sözlükbilimsel seçim, kapasite planlama |
 | `planDefense`, `placeGreedy` | Sensör yerleşimi, kör sektör, duyarlılık | En büyük kapsama, şans kısıtı |
-| `runSim`, `aimAt` | Saldırı benzetimi, takip dronunun yetişmesi ve izlemesi | Benzetim, EDD ataması |
+| `runSim`, `aimAt` | Saldırı benzetimi, devriye dronunun takibe ayrılması, stok dronun yerine geçmesi | Benzetim, EDD ataması |
 | `simulateAttacks`, `randomAttack` | İsteğe bağlı ve rastgele saldırılar | Senaryo üretimi |
 
 Testler: `testler/motor.test.js` (`npm test` ile çalışır).

@@ -229,7 +229,7 @@ test('Sürekli çevre devriyesinde görevdeki drone ortalaması ve ziyaret aral�
 
 /* ---------- Çevre devriyesinde dağılım ve görüş ---------- */
 const perimIn = (drs, over = {}) => missionIn({ mission: Object.assign({ mode: 'perimeter', continuous: true, opsHours: 3, selection: 'manual' }, over),
-  root: { drones: drs.map((d, i) => Object.assign({ name: 'P' + i }, d, { manualParcel: 0, manualHome: 0 })), parcels: [{ name: 'Tarla', pts: parcel }], homes: [{ name: 'K1', ll: [41.1084, 28.1598] }] } });
+  root: { drones: drs.map((d, i) => Object.assign({ name: 'P' + i }, d, { manualParcel: 0, manualHome: 0 })), parcels: [{ name: 'Tarla', pts: parcel }], homes: [{ name: 'K1', ll: [41.1084, 28.1598] }], stations: [[41.1084, 28.1598]] } });
 
 test('Çevre devriyesi: aralık düzgünlüğü ve görüş göstergeleri hesaplanır', () => {
   const r = Engine.planMission(perimIn([quad, quad, quad]));
@@ -333,8 +333,8 @@ test('Güvenlik: varsayılan plan (6 drone, 24 saat, tüm yapılandırmalar) 3 s
 /* ---------- Dış drone tehdidi: tespit ve önleme ---------- */
 const ALL_SC = ['direct', 'lowalt', 'swarm', 'multi', 'decoy', 'loiter', 'fixedwing'];
 const defIn = (def = {}, sec = {}) => secIn(sec, {
-  defense: Object.assign({ enabled: true, scenarios: ALL_SC, radars: 1, rfs: 1, eos: 2, acoustics: 2, jammers: 1, interceptors: 3,
-    patrolAssist: true, runs: 20, seed: 11, autonomousPct: 30, reactionSec: 15 }, def),
+  defense: Object.assign({ enabled: true, scenarios: ALL_SC, radars: 1, rfs: 1, eos: 2, acoustics: 2, jammers: 1, reserveDrones: 1,
+    runs: 20, seed: 11, autonomousPct: 30, reactionSec: 15 }, def),
 });
 const sc = (r, id) => r.defense.scenarios.find(s => s.id === id);
 
@@ -367,26 +367,39 @@ test('Savunma: sensörler tekil tehdidi yüksek olasılıkla ve çok daha erken 
 });
 
 test('Savunma: alçak irtifa tehdidi radarla daha geç (daha yakında) tespit edilir', () => {
-  const r = Engine.planMission(defIn({ scenarios: ['direct', 'lowalt'], rfs: 0, eos: 0, acoustics: 0, patrolAssist: false, autonomousPct: 0 }));
+  const r = Engine.planMission(defIn({ scenarios: ['direct', 'lowalt'], rfs: 0, eos: 0, acoustics: 0, autonomousPct: 0 }));
   assert.ok(sc(r, 'lowalt').detectDistM < sc(r, 'direct').detectDistM, `alçak ${sc(r, 'lowalt').detectDistM} / normal ${sc(r, 'direct').detectDistM}`);
 });
 
 test('Savunma: otonom tehditleri RF dedektör göremez, karıştırıcı etkisizleştiremez', () => {
-  const r = Engine.planMission(defIn({ scenarios: ['direct'], autonomousPct: 100, radars: 0, eos: 0, acoustics: 0, patrolAssist: false, interceptors: 0 }));
+  const r = Engine.planMission(defIn({ scenarios: ['direct'], autonomousPct: 100, radars: 0, eos: 0, acoustics: 0 }));
   const s = sc(r, 'direct');
   assert.strictEqual(s.seenBy.rf, 0, 'RF dedektör otonom tehdidi görmemeli');
   assert.strictEqual(s.byEffector.jammer, 0);
 });
 
-test('Savunma: takip drone sayısı arttıkça takip edilen tehdit oranı artar', () => {
-  const few = sc(Engine.planMission(defIn({ scenarios: ['swarm'], interceptors: 0, jammers: 0 })), 'swarm');
-  const many = sc(Engine.planMission(defIn({ scenarios: ['swarm'], interceptors: 8, jammers: 0 })), 'swarm');
-  assert.strictEqual(few.trackRate, 0);
-  assert.ok(many.trackRate > few.trackRate, `8 takip drone'u ${many.trackRate} / 0 ${few.trackRate}`);
+test('Savunma: emniyet stoğu arttıkça ayrılan devriye dronunun yerine geçme oranı artar, devriye boşluğu azalır', () => {
+  const none = sc(Engine.planMission(defIn({ scenarios: ['direct'], reserveDrones: 0, jammers: 0 })), 'direct');
+  const two = sc(Engine.planMission(defIn({ scenarios: ['direct'], reserveDrones: 2, jammers: 0 })), 'direct');
+  assert.ok(none.divertPerRun > 0, 'devriye dronu takip için ayrılmadı');
+  assert.strictEqual(none.replaceRate, 0);
+  assert.ok(two.replaceRate > 0.8, 'yerine geçme ' + two.replaceRate);
+  assert.ok(two.patrolLossSec < none.patrolLossSec, `boşluk ${two.patrolLossSec} / ${none.patrolLossSec}`);
+});
+
+test('Savunma: takip devriye dronlarıyla yapılır; bir dron yalnız bir tehdidi izler', () => {
+  const r = Engine.planMission(defIn({ scenarios: ['swarm'], jammers: 0 }));
+  const s = sc(r, 'swarm');
+  // görevde 2 devriye dronu var: 6-10 dronluk sürünün hepsi izlenemez
+  assert.ok(s.trackRate > 0 && s.trackRate < 0.9, 'takip ' + s.trackRate);
+  // aynı anda bir dronun tek takip kaydı vardır
+  const ex = s.rep.interceptors.filter((x) => x.role === 'track');
+  const by = {}; ex.forEach((x) => { (by[x.name] = by[x.name] || []).push([x.timeline[0].t, x.timeline[x.timeline.length - 1].t]); });
+  Object.values(by).forEach((iv) => { iv.sort((p, q) => p[0] - q[0]); for (let i = 1; i < iv.length; i++) assert.ok(iv[i][0] >= iv[i - 1][1], 'çakışan takip'); });
 });
 
 test('Savunma: takip dronları tehdidi etkisizleştirmez (karıştırıcı yokken etkisiz tehdit olmaz)', () => {
-  const s = sc(Engine.planMission(defIn({ scenarios: ['direct', 'swarm'], interceptors: 6, jammers: 0 })), 'direct');
+  const s = sc(Engine.planMission(defIn({ scenarios: ['direct', 'swarm'], jammers: 0 })), 'direct');
   assert.strictEqual(s.neutralRate, 0);
   assert.ok(s.trackRate > 0.8, 'takip ' + s.trackRate);
   assert.ok(s.contactRate > 0.8 && s.contactRate <= 1, 'temas ' + s.contactRate);
@@ -401,12 +414,14 @@ test('Savunma: her senaryo için oynatılabilir temsilî saldırı ve olay kayd�
   });
 });
 
-test('Savunma: takip drone sayısına göre duyarlılık analizi verilir', () => {
+test('Savunma: emniyet stoğu drone sayısına göre duyarlılık analizi verilir', () => {
   const r = Engine.planMission(defIn());
   assert.ok(r.defense.sensitivity.length >= 3);
   const f = r.defense.sensitivity;
-  assert.strictEqual(f[0].trackRate, 0);
-  assert.ok(f[f.length - 1].trackRate >= f[0].trackRate, 'daha çok takip dronuyla takip oranı düşmemeli');
+  assert.strictEqual(f[0].reserves, 0); assert.strictEqual(f[0].replaceRate, 0);
+  assert.ok(f[f.length - 1].replaceRate >= f[0].replaceRate, 'daha çok stokla yerine geçme düşmemeli');
+  assert.ok(f[f.length - 1].gapSec <= f[0].gapSec, 'daha çok stokla boşluk artmamalı');
+  assert.ok(Number.isFinite(r.defense.recommendedReserves));
 });
 
 test('Savunma: tüm senaryolar dahil ek hesap 2,5 saniyenin altında', () => {
@@ -453,11 +468,12 @@ test('Saldırı: planlanan iki dalga aynı anda karşı yönlerden gelir', () =>
   assert.ok(r.attacks[0].tracked >= 0 && r.attacks[0].tracked <= 2);
 });
 
-test('Saldırı: takip drone u tespit edilen tehdide yetişir ve tehdit bitene kadar peşinden ayrılmaz', () => {
-  const g1 = Object.assign({}, GEO, { DF: Object.assign({}, GEO.DF, { interceptors: 1, jammers: 0 }), jammers: [] });
+test('Saldırı: devriye dronu tespit edilen tehdide yetişir ve tehdit bitene kadar peşinden ayrılmaz', () => {
+  const g1 = Object.assign({}, GEO, { DF: Object.assign({}, GEO.DF, { reserveDrones: 1, jammers: 0 }), jammers: [] });
   const r = Engine.simulateAttacks(g1, [{ t0: 0, seed: 21, waves: [{ scenario: 'direct', bearing: 90, auto: 'yes' }] }], PAT);
-  const th = r.threats[0], it = r.interceptors[0];
-  assert.ok(it, 'takip drone u kalkmadı');
+  const th = r.threats[0], it = r.interceptors.find((x) => x.role === 'track');
+  assert.ok(it, 'devriye dronu takibe ayrılmadı');
+  assert.ok(PAT.some((p) => p.name === it.name), 'takibi devriye dronu yapmalı: ' + it.name);
   const ev = r.events.find((e) => /TAKİP BAŞLADI/.test(e.msg));
   assert.ok(ev, 'takip başlamadı');
   assert.ok(!r.events.some((e) => /ETKİSİZ/.test(e.msg)), 'takip dronu etkisizleştirmemeli');
@@ -491,12 +507,33 @@ test('Saldırı: sonradan eklenen saldırı önceki saldırının geçmişini de
   assert.ok(two.threats.some((t) => t.attack === 1));
 });
 
-test('Saldırı: takip dronları saldırılar arasında ortaktır', () => {
-  const g1 = Object.assign({}, GEO, { DF: Object.assign({}, GEO.DF, { interceptors: 1, jammers: 0 }), jammers: [] });
+test('Saldırı: emniyet stoğu drone saldırılar arasında ortaktır', () => {
+  const g1 = Object.assign({}, GEO, { DF: Object.assign({}, GEO.DF, { reserveDrones: 1, jammers: 0 }), jammers: [] });
   const A = { t0: 0, seed: 1, waves: [{ scenario: 'direct', bearing: 0, auto: 'yes' }] };
   const B = { t0: 0, seed: 2, waves: [{ scenario: 'direct', bearing: 180, auto: 'yes' }] };
   const r = Engine.simulateAttacks(g1, [A, B], PAT);
-  assert.strictEqual(r.interceptors.length, 1, 'tek önleyici iki saldırıya da hizmet eder');
+  const stock = new Set(r.interceptors.filter((x) => x.role === 'reserve').map((x) => x.name));
+  assert.strictEqual(stock.size, 1, 'tek stok drone iki saldırıya da hizmet eder');
+  // iki devriye dronu ayrılır; tek stok dron ikisine birden yetişemez
+  assert.ok(r.events.some((e) => /DEVRİYE BOŞLUĞU|DEVRİYE SÜRÜYOR/.test(e.msg)));
+});
+
+test('Emniyet stoğu: takibe ayrılan devriye dronunun yerine geçer, takip bitince istasyona döner', () => {
+  const g1 = Object.assign({}, GEO, { DF: Object.assign({}, GEO.DF, { reserveDrones: 1, jammers: 0 }), jammers: [] });
+  const r = Engine.simulateAttacks(g1, [{ t0: 0, seed: 21, waves: [{ scenario: 'direct', bearing: 90, auto: 'yes' }] }], PAT);
+  const tr = r.interceptors.find((x) => x.role === 'track'), st = r.interceptors.find((x) => x.role === 'reserve');
+  assert.ok(tr && st, 'takip veya stok kaydı yok');
+  assert.strictEqual(st.of, tr.name, 'stok dron takibe ayrılan dronun yerine geçmeli');
+  const msgs = r.events.map((e) => e.msg).join('\n');
+  ['EMNİYET STOĞU', 'DEVRİYE SÜRÜYOR', 'DEVRİYEYE DÖNDÜ', 'STOK DÖNÜŞÜ'].forEach((k) => assert.ok(msgs.includes(k), k + ' olayı yok'));
+  // stok dron istasyondan kalkar ve istasyona iner
+  const base = GEO.bases.some((b) => Math.hypot(b[0] - st.timeline[0].x, b[1] - st.timeline[0].y) < 2);
+  assert.ok(base && st.timeline[0].z === 0 && st.timeline[st.timeline.length - 1].z === 0, 'stok dron istasyondan kalkıp inmeli');
+  // stok yokken devriye boşluğu bildirilir
+  const g0 = Object.assign({}, g1, { DF: Object.assign({}, g1.DF, { reserveDrones: 0 }) });
+  const r0 = Engine.simulateAttacks(g0, [{ t0: 0, seed: 21, waves: [{ scenario: 'direct', bearing: 90, auto: 'yes' }] }], PAT);
+  assert.ok(r0.events.some((e) => /DEVRİYE BOŞLUĞU/.test(e.msg)));
+  assert.ok(!r0.interceptors.some((x) => x.role === 'reserve'));
 });
 
 // Drone dışı tehditler: deniz yoluyla tekne, kara yoluyla insan
@@ -530,21 +567,24 @@ test('Tehdit: insan sızması kara tarafından yürüyerek gelir ve sensör ya d
 });
 
 test('Takip: her takip dronu tek bir tehdidi izler, bir tehdidi tek dron izler; yüzey tehdidini yakından takip eder', () => {
-  const g = Object.assign({}, GEO, { DF: Object.assign({}, GEO.DF, { interceptors: 6, jammers: 0 }), jammers: [] });
+  const g = Object.assign({}, GEO, { DF: Object.assign({}, GEO.DF, { reserveDrones: 2, jammers: 0 }), jammers: [] });
   const r = Engine.simulateAttacks(g, [{ t0: 0, seed: 51, waves: [{ scenario: 'combined' }] }], PAT);
   const kinds = new Set(r.threats.map((t) => t.kind));
   ['drone', 'boat', 'human'].forEach((k) => assert.ok(kinds.has(k), k + ' yok'));
-  const starts = r.events.filter((e) => /TAKİP: /.test(e.msg)).map((e) => e.msg.match(/TAKİP: (\S+) (.+) için kalkıyor/)).filter(Boolean);
-  assert.ok(starts.length >= 3, 'takip başlamadı');
+  const starts = r.events.filter((e) => /TAKİP: /.test(e.msg)).map((e) => e.msg.match(/TAKİP: (\S+) devriyeden ayrılıp (.+) için yöneliyor/)).filter(Boolean);
+  assert.ok(starts.length >= 2, 'takip başlamadı');
+  // aynı anda bir dron yalnız bir tehdit: devriye dronu sayısı kadar eşzamanlı takip
+  const byDrone = {}; starts.forEach((m) => { byDrone[m[1]] = (byDrone[m[1]] || 0) + 1; });
+  assert.ok(Object.keys(byDrone).every((n) => PAT.some((p) => p.name === n)), 'takibi devriye dronları yapmalı');
   // aynı tehdide iki dron gönderilmez; bir dron aynı anda iki tehdit izlemez
   const perThreat = {}; starts.forEach((m) => { perThreat[m[2]] = (perThreat[m[2]] || 0) + 1; });
   Object.entries(perThreat).forEach(([k, n]) => assert.strictEqual(n, 1, k + ' için ' + n + ' takip dronu'));
-  r.interceptors.forEach((it) => assert.ok(Array.isArray(it.targets) && it.targets.length >= 1, 'hedef listesi yok'));
+  r.interceptors.filter((it) => it.role === 'track').forEach((it) => assert.strictEqual(it.targets.length, 1, 'bir takip kaydında tek hedef olmalı'));
   // tekne ve insanı izleyen dron yerden yüksekte ve 80 m içinde kalır
   const surf = r.threats.filter((t) => t.kind !== 'drone' && t.tracked);
   assert.ok(surf.length >= 1, 'yüzey tehdidi takip edilmedi');
   surf.forEach((th) => {
-    const it = r.interceptors.find((x) => x.targets.includes(th.name));
+    const it = r.interceptors.find((x) => x.role === 'track' && x.targets.includes(th.name));
     const ev = r.events.find((e) => e.msg.includes('TAKİP BAŞLADI') && e.msg.includes(it.name + ' ' + th.name + ' '));
     assert.ok(ev, th.name + ' takip başlangıcı yok');
     const tEnd = th.timeline[th.timeline.length - 1].t;
@@ -569,6 +609,83 @@ test('Saldırı: saatler arayla planlanan saldırılar hızlı hesaplanır', () 
   const r = Engine.simulateAttacks(GEO, [{ t0: 0, seed: 1, waves: [{ scenario: 'direct' }] }, { t0: 6 * 3600, seed: 2, waves: [{ scenario: 'random' }] }], PAT);
   assert.ok(Date.now() - t < 1500, `süre ${Date.now() - t} ms`);
   assert.ok(r.threats.filter((x) => x.attack === 1).every((x) => x.timeline[0].t >= 6 * 3600));
+});
+
+/* Çevre devriyesinde dış tehdit: güvenlik modundaki saldırılar aynen gelir */
+const perIn = (def = {}, cont = true) => missionIn({ mission: { mode: 'perimeter', continuous: cont, opsHours: 2 },
+  root: { active: 0, defense: Object.assign({ enabled: true, scenarios: ['direct', 'boat', 'intruder', 'combined'], radars: 1, rfs: 1, eos: 2, acoustics: 2, jammers: 1, reserveDrones: 1,
+    runs: 8, seed: 11, autonomousPct: 30, reactionSec: 15 }, def) } });
+
+test('Çevre devriyesi: savunma kapalıyken savunma bölümü yok', () => {
+  const r = Engine.planMission(perIn({ enabled: false }));
+  assert.ok(!r.error, r.error);
+  assert.strictEqual(r.defense, undefined);
+});
+
+test('Çevre devriyesi: dış tehdit senaryoları benzetilir, takip dronları bire bir izler', () => {
+  const r = Engine.planMission(perIn());
+  assert.ok(!r.error, r.error);
+  assert.ok(r.defense && r.defense.geo && r.defense.geo.origin, 'savunma yok');
+  assert.strictEqual(r.activeParcel, 0);
+  ['direct', 'boat', 'intruder', 'combined'].forEach((id) => {
+    const x = sc(r, id);
+    assert.ok(x && x.threatsPerRun >= 1 && x.detectRate > 0, id);
+    assert.ok(x.rep.threats.length >= 1 && x.rep.events.length > 0, id + ' örnek saldırı yok');
+  });
+  const ex = sc(r, 'combined').rep;
+  const tgts = ex.interceptors.filter((it) => it.role === 'track').flatMap((it) => it.targets);
+  assert.ok(tgts.length >= 1, 'çevre devriyesinde takip yok');
+  assert.strictEqual(new Set(tgts).size, tgts.length, 'bir tehdit iki dronla izlendi');
+  // korunan noktalar etkin arsanın içinde ya da kalkış noktalarıdır
+  assert.ok(r.defense.geo.assets.length >= 1);
+});
+
+test('Çevre devriyesi: devriye dronları saldırı benzetimine katılır ve uyarılar üretilir', () => {
+  const r = Engine.planMission(perIn({ scenarios: ['intruder'], reserveDrones: 0, jammers: 0 }));
+  assert.ok(r.warnings.some((w) => /emniyet stoğu/.test(w.msg)), 'emniyet stoğu uyarısı yok');
+  const pats = r.drones.filter((d) => d.used && d.timeline.length).map((d) => ({ name: d.name, timeline: d.timeline.map((s) => ({ t: s.t, x: s.x, y: s.y, z: s.z })) }));
+  assert.ok(pats.length >= 1);
+  const a = Engine.simulateAttacks(r.defense.geo, [{ t0: 1800, seed: 5, waves: [{ scenario: 'combined' }] }], pats);
+  assert.ok(!a.error && a.threats.length === 4, 'karma saldırı 4 tehdit');
+  assert.ok(a.threats.some((t) => t.kind === 'boat') && a.threats.some((t) => t.kind === 'human'));
+});
+
+test('Çevre devriyesi: tek döngüde de örnek saldırı oynatılabilir', () => {
+  const r = Engine.planMission(perIn({ scenarios: ['direct'] }, false));
+  assert.ok(r.defense && sc(r, 'direct').rep.threats[0].timeline.length > 2);
+});
+
+/* Sabit şarj ve kalkış istasyonları: bir kez bulunur, iki modda da aynı yerde kalır */
+const sameLL = (p, q) => Math.abs(p[0] - q[0]) < 1e-7 && Math.abs(p[1] - q[1]) < 1e-7;
+test('İstasyon: güvenlik planı verilen sabit istasyonları kullanır, yer değiştirmez', () => {
+  const auto = Engine.planMission(secIn());
+  const fixed = auto.stations.map((x) => x.ll);
+  const r = Engine.planMission(secIn({ maxStations: 6 }, { stations: fixed }));
+  assert.ok(!r.error, r.error);
+  assert.strictEqual(r.stations.length, fixed.length);
+  r.stations.forEach((x, i) => assert.ok(sameLL(x.ll, fixed[i]), 'istasyon kaydı'));
+  assert.ok(r.fixedStations, 'sabit istasyon bayrağı yok');
+  assert.strictEqual(r.configs.length, 1);
+});
+
+const perA = (over = {}) => Object.assign(secIn(), { mission: Object.assign(baseInput().mission, { mode: 'perimeter', continuous: true, opsHours: 2, selection: 'auto' }) }, over);
+test('İstasyon: çevre devriyesi istasyon yoksa bulur, varsa aynı istasyonlardan kalkar', () => {
+  const p1 = Engine.planMission(perA());
+  assert.ok(p1.stations && p1.stations.length >= 1, 'çevre devriyesinde istasyon yok');
+  assert.ok(p1.stationsAuto, 'otomatik bulunduğu bildirilmeli');
+  const fixed = p1.stations.map((x) => x.ll);
+  const p2 = Engine.planMission(perA({ stations: fixed }));
+  assert.ok(!p2.stationsAuto);
+  p2.stations.forEach((x, i) => assert.ok(sameLL(x.ll, fixed[i])));
+  // her drone bir istasyondan kalkar ve istasyon listesinde görünür
+  p2.drones.filter((d) => d.used).forEach((d) => {
+    assert.ok(d.homeIdx >= 0 && d.homeIdx < fixed.length, d.name + ' istasyonu yok');
+    assert.ok(p2.stations[d.homeIdx].drones.includes(d.idx));
+    assert.ok(sameLL(d.wps[0].ll, fixed[d.homeIdx]), d.name + ' istasyondan kalkmıyor');
+  });
+  // güvenlik modunda bulunan istasyonlar çevre devriyesinde aynen kullanılır
+  const sec = Engine.planMission(Object.assign(secIn(), { stations: fixed }));
+  sec.stations.forEach((x, i) => assert.ok(sameLL(x.ll, fixed[i]), 'modlar arasında istasyon değişti'));
 });
 
 console.log(`\n${passed} test geçti`);

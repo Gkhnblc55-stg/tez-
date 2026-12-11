@@ -25,10 +25,10 @@ npm test       # hesap motoru testleri
 
 ## Neler yapar
 
-- **Dış tehditler (drone, tekne, insan):** Tek, sürü, çok yönlü, yem, bekleme ve hızlı sabit kanat drone saldırıları; deniz yoluyla tekne, kara yoluyla insan sızması ve karma saldırılara karşı tespit (radar, RF, EO/IR, akustik, devriye kamerası), takip drone ile kesintisiz izleme ve RF karıştırma benzetimi; sensör yerleşimi, kör sektör analizi ve takip drone sayısı önerisi (bkz. [Dış drone tehdidi](#dış-drone-tehdidi-tespit-ve-önleme)).
+- **Dış tehditler (drone, tekne, insan):** Tek, sürü, çok yönlü, yem, bekleme ve hızlı sabit kanat drone saldırıları; deniz yoluyla tekne, kara yoluyla insan sızması ve karma saldırılara karşı tespit (radar, RF, EO/IR, akustik, devriye kamerası), tehdide en yakın devriye dronunun ayrılıp bire bir takibi, boşalan yere emniyet stoğu dronunun geçmesi ve RF karıştırma benzetimi; 7/24 güvenlikte ve çevre devriyesinde aynı şekilde çalışır. Sensör yerleşimi, kör sektör analizi ve emniyet stoğu sayısı önerisi (bkz. [Dış drone tehdidi](#dış-drone-tehdidi-tespit-ve-önleme)).
 - **7/24 güvenlik devriyesi (varsayılan görev):** Varsayılan alan, Bakırköy'de Ataköy Konakları ile Hava Harp Okulu arasıdır (Ayamama kanalı, sahil, Rauf Orbay Caddesi; yaklaşık 81 ha). Uygulama bu alan için şunları hesaplar:
   - aynı anda kaç drone'un devriyede olacağı ve kaç hazır yedek tutulacağı (güvenlik hedefi),
-  - drone sayısına ve şarj yuvasına göre şarj/kalkış istasyonlarının sayısı ve yeri,
+  - drone sayısına ve şarj yuvasına göre şarj/kalkış istasyonlarının sayısı ve yeri (ilk planda bir kez bulunur, kaydedilir ve sonra hep aynı yerde kalır; çevre devriyesi de bu istasyonlardan kalkar),
   - görev devirleri, batarya değişimleri, şarj kuyruğu (bkz. [Güvenlik algoritması](#güvenlik-algoritması)).
   - Lisans tezi kapsamında model sade tutulmuştur: drone arızası, tamir/kurtarma, kullanılabilirlik hesabı ve geri beslemeli hız kontrolü modellenmez.
 - **Birden fazla arsa ve kalkış noktası:** Haritada çizilir, sürüklenerek düzeltilir.
@@ -54,6 +54,7 @@ npm test       # hesap motoru testleri
 2. **Şarj ve kalkış istasyonları:**
    - **Sayı:** en az `uygun drone ÷ istasyon başına şarj yuvası` istasyon kurulur. 4 ve üzeri dronede, tek bir istasyonun devre dışı kalmasına karşı en az 2 istasyon olur. Rotanın en uzak noktası en kısa menzilin dörtte birinden uzaksa sayı artırılır.
    - **Konum:** rotaya ortalama mesafeyi en aza indiren p-medyan çözümüyle seçilir (önce açgözlü başlangıç, sonra takas iyileştirmesi).
+   - **Sabit yer:** İlk planda bulunan istasyonlar kaydedilir. Sonraki bütün planlarda, 7/24 güvenlikte de çevre devriyesinde de aynı istasyonlar kullanılır ve haritada Ş1, Ş2... olarak gösterilir. Alan değişirse sonuç panelindeki "İstasyon yerlerini yeniden hesapla" düğmesiyle yeniden bulunur.
 3. **Görev devri (sıcak devir):** Görevdeki drone'un rezerv sınırına kalan süresi, en yakın hazır drone'un varış süresi artı devir payına inince yedek kalkar. Yedek yuvaya vardığında görevdeki drone istasyonuna döner; böylece devirlerde boşluk oluşmaz.
 4. **Batarya ve şarj:** Biten batarya, istasyondaki şarj yuvalarında sırayla şarj edilir. Şarjlı yedek batarya yoksa drone şarjın bitmesini bekler.
 5. **En iyi düzenin seçimi:** Her istasyon sayısı 24 saat benzetilir. Arıza modellenmediği için benzetim belirlenimcidir; her düzen bir kez koşulur. Seçim sırası:
@@ -63,11 +64,11 @@ npm test       # hesap motoru testleri
    4. daha az istasyon.
 6. **Filo yeterliliği:** Her drone'un devriyede geçirebildiği zaman oranı (görev oranı) hesaplanır. Hedef için gereken asgari drone sayısı önerilir; filo yetersizse kritik uyarı verilir.
 
-Benzetim 10 saniyelik adımlarla çalışır ve aynı girdiyle her zaman aynı sonucu verir. Performans göstergeleri: kapsama, tüm yuvaların dolu olduğu süre, en uzun boşluk, boşluk sayısı, ortalama müdahale süresi, hazır yedek bulunurluğu, görev devri sayısı, enerji ve günlük maliyet. Bulunan istasyonlar "İstasyonları kalkış noktası yap" düğmesiyle kalkış noktası olarak kaydedilebilir.
+Benzetim 10 saniyelik adımlarla çalışır ve aynı girdiyle her zaman aynı sonucu verir. Performans göstergeleri: kapsama, tüm yuvaların dolu olduğu süre, en uzun boşluk, boşluk sayısı, ortalama müdahale süresi, hazır yedek bulunurluğu, görev devri sayısı, enerji ve günlük maliyet. İstasyonlar "Alan tarama için kalkış noktası yap" düğmesiyle alan tarama ve noktasal kontrol görevlerinin kalkış noktası olarak da kaydedilebilir.
 
 ## Dış drone tehdidi: tespit ve önleme
 
-7/24 güvenlik görevinde, alana dışarıdan yaklaşan tehditler benzetilir: dronlar, deniz yoluyla gelen tekneler ve kara yoluyla yaklaşan insanlar. Bu bölüm savunma amaçlı bir planlama aracıdır. Tehditler yalnızca yön, irtifa, hız, sayı ve radyo yayını gibi genel özelliklerle modellenir.
+7/24 güvenlik ve çevre devriyesi görevlerinde, alana dışarıdan yaklaşan tehditler aynı şekilde benzetilir (çevre devriyesinde etkin arsa için): dronlar, deniz yoluyla gelen tekneler ve kara yoluyla yaklaşan insanlar. Bu bölüm savunma amaçlı bir planlama aracıdır. Tehditler yalnızca yön, irtifa, hız, sayı ve radyo yayını gibi genel özelliklerle modellenir.
 
 **Senaryolar** (kamuya açık karşı-İHA literatüründeki genel tehdit sınıfları):
 
@@ -75,7 +76,7 @@ Benzetim 10 saniyelik adımlarla çalışır ve aynı girdiyle her zaman aynı s
 |---|---|
 | Tekil doğrudan yaklaşma | Tek drone, rastgele yön, 60-110 m, korunan noktaya düz uçuş |
 | Alçak irtifadan sızma | 15-30 m; radar yer yansımasında menzil kaybeder |
-| Sürü (doygunluk) saldırısı | 6-10 drone aynı sektörden; radar iz kapasitesi ve takip drone sayısı zorlanır |
+| Sürü (doygunluk) saldırısı | 6-10 drone aynı sektörden; radar iz kapasitesi ve devriyedeki drone sayısı zorlanır |
 | Çok yönlü eş zamanlı saldırı | 3 drone, aralarında yaklaşık 120°, aynı anda |
 | Yem ve asıl saldırı | RF yayan 2 yem drone; 60-90 sn sonra karşı yönden alçak, otonom asıl drone |
 | Keşif, bekleme ve dalış | Sınırın 300 m dışında 2 dk bekleme, sonra dalış |
@@ -97,10 +98,11 @@ Benzetim 10 saniyelik adımlarla çalışır ve aynı girdiyle her zaman aynı s
 2. **Doğrulama:** iki farklı sensör, üç radar tespiti ya da EO/RF/devriye görüşü.
 3. **Sınıflandırma:** görsel tanımlama, RF imzası ya da sınırın geçilmesi (alan ihlali kuralı).
 
-Sınıflandırmadan sonra, ayarlanabilir karar süresi dolunca müdahale başlar. İz doğrulandığı hâlde görsel tanımlama yoksa en yakın devriye drone'u tanımlama için yönlendirilir. Bu sırada devriyeden ayrılan süre ölçülür.
+Sınıflandırmadan sonra, ayarlanabilir karar süresi dolunca müdahale başlar.
 
 **Takip ve önleme katmanı:**
-- **Takip drone:** tehdidi etkisizleştirmez. Her takip dronu yalnızca bir tehdidi izler (bire bir atama); boşta dron yoksa tehdit takipsiz kalır. Tehdit tespit edilir edilmez kalkar, kesişme noktasına yönelerek (öncül takip) tehdide yetişir, sonra tehdidin yaklaşık 30 m arkasında kalıp (tekne ve insanda ayrıca 30 m yukarıda) tehdit bitene kadar (hedefe ulaşma, karıştırmayla iniş veya çekilme) peşinden ayrılmaz. Kamerasıyla tehdidi sürekli görür; bu görüntü iz doğrulama ve sınıflandırmada kullanılır. Tehdit daha hızlıysa temas zayıflar ama takip sürer. Görev bitince istasyonuna döner ve 120 sn sonra yeniden hazır olur.
+- **Takibi devriye dronu yapar:** Tehdit tespit edilir edilmez, ona en yakın boştaki devriye dronu rotasından ayrılır. Her devriye dronu yalnızca bir tehdidi izler (bire bir atama; en acil tehdit önce); boşta devriye dronu yoksa tehdit takipsiz kalır. Dron kesişme noktasına yönelerek (öncül takip) tehdide yetişir, sonra tehdidin yaklaşık 30 m arkasında kalıp (tekne ve insanda ayrıca 30 m yukarıda) tehdit bitene kadar (hedefe ulaşma, karıştırmayla iniş veya çekilme) peşinden ayrılmaz. Kamerasıyla tehdidi sürekli görür; bu görüntü iz doğrulama ve sınıflandırmada kullanılır. Takip tehdidi etkisizleştirmez. Takip bitince dron rotadaki yerine döner.
+- **Emniyet stoğu drone:** İstasyonda hazır bekler (varsayılan 1). Bir devriye dronu takibe ayrıldığında en yakın istasyondaki stok drone 10 sn içinde kalkar, boşalan devriye yerine gider ve devriyeyi sürdürür. Takip eden dron yerine dönünce stok drone istasyonuna iner ve 120 sn sonra yeniden hazır olur. Stokta drone yoksa o devriye yeri boş kalır ve "devriye boşluğu" kaydedilir. Arıza modellenmez.
 - **RF karıştırıcı:** tek etkisizleştirme aracıdır; alan etkilidir, otonom dronlara, teknelere ve insanlara etkisizdir. Bu yüzden tekne ve insan tehditleri tespit edilip izlenir ama durdurulmaz; sızma oranları yüksek çıkar. Burada ölçülen, yere konuşlu müdahale ekibinin ne kadar erken uyarılabildiğidir.
 
 **Yerleşim:** Sensörler ve karıştırıcılar, 36 yaklaşma yönü ve üç tehdit profili (80 m, 25 m ve 25 m otonom) için erken uyarı mesafesini en büyüten açgözlü seçimle yerleştirilir. Kör sektörler kutup grafiğinde gösterilir.
@@ -108,18 +110,18 @@ Sınıflandırmadan sonra, ayarlanabilir karar süresi dolunca müdahale başlar
 **Ölçüm:** Her senaryo çok sayıda rastgele denemeyle tekrarlanır. Ölçülenler:
 - tespit oranı ve ortalama tespit mesafesi,
 - erken uyarı süresi ve karar süresi,
-- takip oranı (takip drone yetişen tehditlerin payı), tespitten temasa geçen süre ve temas payı,
+- takip oranı (devriye dronunun yetiştiği tehditlerin payı), tespitten temasa geçen süre ve temas payı,
 - karıştırmayla etkisizleştirme ve sızma oranı,
 - yem senaryosunda asıl tehdidin takip oranı,
-- devriyeden ayrılan süre,
-- takip drone sayısına göre takip oranı (duyarlılık analizi; tehditlerin %95'ini takip eden en az sayı önerilir).
+- takibe ayrılan dronların yerine stok drone geçme oranı, geçme süresi ve devriye boşluğu,
+- emniyet stoğu sayısına göre yerine geçme oranı (duyarlılık analizi; ayrılan dronların %95'inin yerine geçen en az stok önerilir).
 
 Sonuç panelindeki oynat düğmesi, o senaryodan örnek bir saldırıyı haritada gösterir.
 
 **İstediğiniz anda saldırı gönderme ve planlama** (haritanın sol üstü):
 - **Rastgele saldırı:** seçili senaryolardan 1-3 dalgayı, birbirinden en az 60° ayrık yönlerden hemen gönderir. Simülasyon 10× hızda oynamaya başlar.
 - **Saldırı planla:** her dalga için senaryo (veya rastgele), geliş yönü (derece, rastgele ya da haritaya tıklayarak), drone sayısı, gecikme ve bağlantı türü (karışık, otonom, RF bağlantılı) seçilir. Saldırı hemen ya da belirli bir simülasyon saatinde (T+sa:dk) başlar. En fazla 8 dalga ve 20 saldırı planlanabilir.
-- Birden çok dalga, aynı anda farklı yerlerden saldırı demektir. Tüm saldırılar tek benzetimde çalışır: sensörler, karıştırıcılar ve takip dronları ortaktır. Önceki saldırıda yeniden donanan takip drone sonrakine hazır olmaz.
+- Birden çok dalga, aynı anda farklı yerlerden saldırı demektir. Tüm saldırılar tek benzetimde çalışır: sensörler, karıştırıcılar, devriye dronları ve emniyet stoğu ortaktır. Önceki saldırıdan dönüp yeniden hazırlanan stok drone sonrakine hazır olmaz.
 - Her tehdidin kendi rastgele akışı vardır; sonradan eklenen saldırı, öncekinin geçmişini değiştirmez.
 - Hızlı oynatmada planlı bir saldırıya yaklaşılınca hız kendiliğinden 10×'e düşer. Her saldırı bitince tespit, etkisizleştirme ve sızma özeti kayda yazılır.
 - Saldırı planları tarayıcıda saklanır ve plan değişince yeni sensör yerleşimiyle yeniden benzetilir.

@@ -19,8 +19,8 @@ Her modelin sonunda "Koddaki karşılığı" satırı, modelin `uygulama/index.h
 **B. Dış drone saldırısı: tespit ve önleme**
 7. [M7 Sensör ve karıştırıcı yerleşimi (en büyük erken uyarı kapsaması)](#m7-sensör-ve-karıştırıcı-yerleşimi-en-büyük-erken-uyarı-kapsaması)
 8. [M8 Tespit, doğrulama ve sınıflandırma olasılık modeli](#m8-tespit-doğrulama-ve-sınıflandırma-olasılık-modeli)
-9. [M9 Takip drone ataması, yetişme ve izleme](#m9-takip-drone-ataması-yetişme-ve-izleme)
-10. [M10 Takip drone sayısının belirlenmesi (şans kısıtlı model)](#m10-takip-drone-sayısının-belirlenmesi-şans-kısıtlı-model)
+9. [M9 Devriye dronuyla takip ve emniyet stoğu ile yerine geçme](#m9-devriye-dronuyla-takip-ve-emniyet-stoğu-ile-yerine-geçme)
+10. [M10 Emniyet stoğu drone sayısının belirlenmesi (şans kısıtlı model)](#m10-emniyet-stoğu-drone-sayısının-belirlenmesi-şans-kısıtlı-model)
 11. [M11 Saldırı senaryosu üretimi ve isteğe bağlı saldırılar](#m11-saldırı-senaryosu-üretimi-ve-isteğe-bağlı-saldırılar)
 
 [Ortak gösterim ve ölçütler](#ortak-gösterim-ve-ölçütler) · [Modeller arası bağlantı](#modeller-arası-bağlantı)
@@ -169,6 +169,8 @@ $$
 $$
 
 **Çözüm yöntemi:** Önce açgözlü başlangıç kullanılır: her adımda $Z$'yi en çok düşüren aday eklenir. Sonra Teitz-Bart takas iyileştirmesi uygulanır: açık bir istasyon kapalı bir adayla değiştirilir ve iyileşme bitene kadar (en fazla 12 tur) sürer. Bu yöntem sezgiseldir, en iyiyi garanti etmez; küçük örneklerde genellikle en iyiye çok yakındır.
+
+**Sabit istasyonlar:** p-medyan yalnız ilk planda çözülür. Bulunan istasyonlar kaydedilir; sonraki planlarda (7/24 güvenlik ve çevre devriyesi) $y_i$ sabit tutulur, M5 yalnız bu düzeni benzetir ve çevre devriyesindeki dronlar da bu istasyonlardan kalkar. Kullanıcı yerleri yeniden hesaplatana kadar istasyonlar değişmez.
 
 **Koddaki karşılığı:** `siteCandidates`, `pMedian`, `planSecurity` içindeki `mMin` döngüsü.
 
@@ -455,50 +457,50 @@ $\ell_\text{radar}(t)$: o anda radar menzilindeki hedef sayısıdır (doygunluk)
 - **Müdahale izni:** $t^{eng}=t^{cl}+t^{rx}$
 - **Erken uyarı süresi:** $W=$ $t^{1}$ anında tehdidin hedefe kalan uçuş süresi (bekleme süreleri dahil)
 
-Doğrulanmış ama görsel tanımlaması olmayan ize en yakın serbest devriye dronu yönlendirilir (16 m/s). Ayrılınan süre "devriye kaybı" olarak ölçülür ve M5'daki güvenlik kapsamasıyla takas oluşturur.
+Tespit edilen her tehdide en yakın boştaki devriye dronu takip için ayrılır (M9); onun takip kamerası da bir sensör gibi doğrulama ve sınıflandırmaya katkı verir. Ayrılan dronun yerine emniyet stoğu drone geçene kadar geçen süre "devriye boşluğu" olarak ölçülür ve M5'teki güvenlik kapsamasıyla takas oluşturur.
 
 **Koddaki karşılığı:** `runSim` içindeki "3) tespit" bloğu, `SENSOR_P`, `remainingTime`.
 
 ---
 
-## M9 Takip drone ataması, yetişme ve izleme
+## M9 Devriye dronuyla takip ve emniyet stoğu ile yerine geçme
 
-Takip dronları tehdidi **etkisizleştirmez**. Görevleri, tespit edilen tehdide yetişmek ve tehdit bitene kadar peşinden ayrılmadan izlemektir (konum bildirimi ve görsel tanımlama). Etkisizleştirme yalnız RF karıştırıcıyla yapılır. Aynı kural drone, tekne ve insan tehditlerine uygulanır; yüzeydeki tehditler (tekne, insan) en az 30 m irtifadan izlenir.
+Takibi **devriye dronları** yapar ve takip tehdidi **etkisizleştirmez**. Tehdit tespit edilince ona en yakın boştaki devriye dronu rotasından ayrılır, tehdide yetişir ve tehdit bitene kadar peşinden ayrılmadan izler (konum bildirimi ve görsel tanımlama). Boşalan devriye yerine istasyondaki **emniyet stoğu** drone geçer. Etkisizleştirme yalnız RF karıştırıcıyla yapılır. Aynı kural drone, tekne ve insan tehditlerine, 7/24 güvenlik ve çevre devriyesi görevlerinde aynen uygulanır; yüzeydeki tehditler (tekne, insan) en az 30 m irtifadan izlenir. Arıza modellenmez.
 
 **Kümeler**
-- $U$: takip dronları (istasyonlara dağıtılmış), $u\in U$
-- $\Phi(t)$: $t$ anında tespit edilmiş ($t\ge t^{1}_\phi$), canlı ve takip dronu atanmamış tehditler
+- $U(t)$: $t$ anında havada ve rotasında olan devriye dronları, $u\in U(t)$ (konumları devriye benzetiminin zaman çizelgesinden gelir)
+- $K$: emniyet stoğu dronları (sabit istasyonlara dağıtılmış), $k\in K$
+- $\Phi(t)$: $t$ anında tespit edilmiş ($t\ge t^{1}_\phi$), canlı ve takipçisi olmayan tehditler
 
 **Parametreler**
-- $v_I$: takip drone hızı; kalkış 10 s, yeniden hazırlık 120 s
-- $d^{f}=30$ m: takip mesafesi; $d^{c}=60$ m: temas sınırı
+- $v_I$: takip ve geçiş hızı; stok dronun kalkışı 10 s, dönüşten sonra yeniden hazırlık 120 s
+- $d^{f}=30$ m: takip mesafesi; $d^{c}=60$ m: temas sınırı; yerine geçme/yeniden katılma eşiği 20 m
 - $\mathrm{TTG}_\phi(t)$: tehdidin hedefe kalan süresi (time-to-go)
 - RF karıştırıcı: menzil $R_j$, başarı $p^{jam}$, 5 s'de bir dener; otonom tehdide etkisiz
 
-**Karar değişkeni**
-- $x_{u\phi}(t)\in\{0,1\}$: hazır takip dronu $u$, $t$ anında tehdit $\phi$'ye atanırsa 1
+**Karar değişkenleri**
+- $x_{u\phi}(t)\in\{0,1\}$: devriye dronu $u$, $t$ anında tehdit $\phi$'yi takibe ayrılırsa 1
+- $z_{ku}(t)\in\{0,1\}$: stok dron $k$, $t$ anında $u$'nun devriye yerine gönderilirse 1
 
-**Amaç fonksiyonu** (en acil tehdidi önce izle; aciliyet, hedefe kalan sürenin tersidir):
+**Amaç fonksiyonu** (en acil tehdidi önce izle; aciliyet, hedefe kalan sürenin tersidir; her tehdide en yakın dron):
 
 $$
-\max \sum_{u}\sum_{\phi\in\Phi(t)} \frac{1}{\mathrm{TTG}_\phi(t)}\, x_{u\phi}(t)
+\max \sum_{u}\sum_{\phi\in\Phi(t)} \frac{1}{\mathrm{TTG}_\phi(t)}\, x_{u\phi}(t)\ -\ \epsilon\sum_{u,\phi}\lVert\mathbf p_u-\mathbf p_\phi\rVert\,x_{u\phi}(t)
 $$
 
-Pratikte bu, hazır takip dronlarının sırayla $\arg\min_\phi \mathrm{TTG}_\phi$ tehdidine atanmasıdır (en erken bitiş tarihi kuralı).
+Pratikte tehditler $\mathrm{TTG}$ küçükten büyüğe sıralanır ve her birine en yakın boştaki devriye dronu atanır (en erken bitiş tarihi kuralı, ardından en yakın kaynak).
 
 **Kısıtlar**
 
 $$
-\sum_{\phi} x_{u\phi}\le 1\ \ \forall u \qquad \sum_{u} x_{u\phi}\le 1\ \ \forall \phi
-$$
-
-$$
-x_{u\phi}=0\quad\text{eğer } u \text{ kalkışta, yetişmede, izlemede, dönüşte veya hazırlıkta ise}
+\sum_{\phi} x_{u\phi}\le 1\ \ \forall u \qquad \sum_{u} x_{u\phi}\le 1\ \ \forall \phi \qquad \sum_{u} z_{ku}\le 1\ \ \forall k \qquad \sum_{k} z_{ku}\le 1\ \ \forall u
 $$
 
 $$
 \text{izleme sürer} \iff \phi \text{ canlıdır (atama, tehdit bitene kadar bozulmaz)}
 $$
+
+Stok dron, $u$ ayrıldığı anda boştaysa ona en yakın istasyondaki seçilir; yoksa ilk boşalan stok dron gönderilir.
 
 **Yetişme (öncül takip):** Tehdidin hız vektörü $\mathbf v_\phi$, göreli konum $\mathbf r=\mathbf p_\phi-\mathbf p_u$ olsun. Kesişme süresi $\tau$ şu denklemin en küçük pozitif köküdür:
 
@@ -508,63 +510,72 @@ $$
 \underbrace{(\lVert\mathbf v_\phi\rVert^2-v_I^2)}_{a}\tau^2+\underbrace{2\,\mathbf r\cdot\mathbf v_\phi}_{b}\,\tau+\underbrace{\lVert\mathbf r\rVert^2}_{c}=0
 $$
 
-Takip dronu $\mathbf p_\phi+\mathbf v_\phi\tau$ noktasına yönelir ($0<\tau<120$ s değilse doğrudan tehdide). Aradaki mesafe $d^{c}$ altına inince izleme başlar.
+Devriye dronu $\mathbf p_\phi+\mathbf v_\phi\tau$ noktasına yönelir ($0<\tau<120$ s değilse doğrudan tehdide). Aradaki mesafe $d^{c}$ altına inince izleme başlar.
 
-**İzleme:** Takip dronu her adımda tehdidin $d^{f}$ arkasındaki noktaya, en çok $v_I$ hızla gider:
+**İzleme:** Dron her adımda tehdidin $d^{f}$ arkasındaki noktaya, en çok $v_I$ hızla gider:
 
 $$
 \mathbf p_u(t+1)=\mathbf p_u(t)+\min\!\big(v_I,\ \lVert \mathbf q-\mathbf p_u\rVert\big)\frac{\mathbf q-\mathbf p_u}{\lVert \mathbf q-\mathbf p_u\rVert},\qquad \mathbf q=\mathbf p_\phi-d^{f}\,\frac{\mathbf v_\phi}{\lVert\mathbf v_\phi\rVert}
 $$
 
-Aradaki mesafe $d^{c}$ içindeyse o saniye **temas** sayılır ve takip dronunun kamerası tehdidi kesin görür (sınıflandırmaya katkı). Tehdit daha hızlıysa temas zayıflar ama takip bırakılmaz.
+Aradaki mesafe $d^{c}$ içindeyse o saniye **temas** sayılır ve dronun kamerası tehdidi kesin görür (sınıflandırmaya katkı). Tehdit daha hızlıysa temas zayıflar ama takip bırakılmaz.
 
-**Ortak kaynak (isteğe bağlı saldırılar):** Birden çok saldırı tek benzetimde çalışır. Takip dronları, sensörler ve karıştırıcılar tüm saldırılarda ortaktır; önceki saldırıdan dönüp hazırlanan takip dronu sonraki saldırı için kullanılamaz.
+**Yerine geçme ve dönüş:** Stok dron, ayrılan dronun devriye zaman çizelgesindeki anlık konumuna $\mathbf s_u(t)$ gider; 20 m içine girince o yerde devriyeyi sürdürür. Takip bitince devriye dronu $\mathbf s_u(t)$ konumuna döner; vardığında stok dron istasyonuna iner. Devriye boşluğu, ayrılma anından stok dronun yere varmasına (stok gelmezse devriye dronunun dönüşüne) kadar geçen süredir:
 
-**Koddaki karşılığı:** `runSim` içindeki "4) etkisizleştirme" ve "5) takip dronları" blokları, `aimAt`, `stepTo`, `FOLLOW_M`, `CONTACT_M`.
+$$
+G_u=\min\big(t^{\text{stok varış}}_u,\ t^{\text{dönüş}}_u\big)-t^{\text{ayrılma}}_u
+$$
+
+**Ortak kaynak (isteğe bağlı saldırılar):** Birden çok saldırı tek benzetimde çalışır. Devriye dronları, stok dronlar, sensörler ve karıştırıcılar tüm saldırılarda ortaktır; önceki saldırıdan dönüp hazırlanan stok dron sonraki saldırı için kullanılamaz.
+
+**Koddaki karşılığı:** `runSim` içindeki "4) etkisizleştirme", "5) takip" ve "6) emniyet stoğu" blokları, `dispatch`, `release`, `aimAt`, `stepTo`, `FOLLOW_M`, `CONTACT_M`.
 
 ---
 
-## M10 Takip drone sayısının belirlenmesi (şans kısıtlı model)
+## M10 Emniyet stoğu drone sayısının belirlenmesi (şans kısıtlı model)
 
 **Kümeler**
 - $\mathcal S$: seçili saldırı senaryoları (tekil, alçak irtifa, sürü, çok yönlü, yem, bekleme, sabit kanat, tekne, insan sızması, karma)
 - $\Omega_s$: her senaryo için rastgele denemeler (yön, irtifa, hız, hedef, otonomluk rastgele)
 
 **Parametreler**
-- $\bar h_s$: senaryo $s$'deki ortalama tehdit sayısı (ağırlık)
-- $\gamma=0{,}95$: istenen en düşük takip oranı
-- $N^{max}=\min(12,\ N_I^{0}+4)$; $N_I^{0}$: kullanıcının girdiği takip drone sayısı
+- $\bar a_s(N_K)$: senaryo $s$'de deneme başına takibe ayrılan devriye dronu sayısı (ağırlık)
+- $\gamma=0{,}95$: istenen en düşük yerine geçme oranı
+- $N^{max}=\min(8,\ N_K^{0}+3)$; $N_K^{0}$: kullanıcının girdiği emniyet stoğu sayısı
 
 **Karar değişkeni**
-- $N_I\in\{0,1,\dots,N^{max}\}$: takip drone sayısı
+- $N_K\in\{0,1,\dots,N^{max}\}$: emniyet stoğu drone sayısı
 
 **Amaç fonksiyonu**
 
 $$
-\min\ N_I
+\min\ N_K
 $$
 
-**Kısıt** (şans kısıtı; tehdit sayısıyla ağırlıklı takip olasılığı):
+**Kısıt** (şans kısıtı; ayrılan dron sayısıyla ağırlıklı yerine geçme olasılığı):
 
 $$
-\Theta(N_I)=\frac{\sum_{s\in\mathcal S}\bar h_s\ \Pr\big[\text{tehdide takip dronu yetişir}\mid s,N_I\big]}{\sum_{s}\bar h_s}\ \ge\ \gamma
+\Theta(N_K)=\frac{\sum_{s\in\mathcal S}\bar a_s\ \Pr\big[\text{ayrılan dronun yerine stok dron geçer}\mid s,N_K\big]}{\sum_{s}\bar a_s}\ \ge\ \gamma
 $$
 
 **Çözüm yöntemi:** Olasılık Monte Carlo ile tahmin edilir:
 
 $$
-\hat\Theta(N_I)=\frac{\sum_s\sum_{\omega\in\Omega_s}\#\{\text{takip edilen tehdit}\}}{\sum_s\sum_{\omega}\#\{\text{tehdit}\}}
+\hat\Theta(N_K)=\frac{\sum_s\sum_{\omega\in\Omega_s}\#\{\text{yerine stok geçen ayrılma}\}}{\sum_s\sum_{\omega}\#\{\text{takip için ayrılma}\}}
 $$
 
-$N_I$ küçükten büyüğe taranır; kısıtı sağlayan ilk değer önerilir. Hiçbiri sağlamazsa en büyük değer raporlanır ve daha erken tespit veya daha hızlı takip dronu önerilir. Bu, duyarlılık analizi tablosudur.
+$N_K$ küçükten büyüğe taranır; kısıtı sağlayan ilk değer önerilir. Hiçbiri sağlamazsa en büyük değer raporlanır ve istasyonların devriye rotasına yaklaştırılması önerilir. Tabloda ayrıca ortalama devriye boşluğu $\mathbb E[\sum_u G_u]$ verilir. Bu, duyarlılık analizi tablosudur.
+
+Takip oranı stok sayısına değil, o an havada olan devriye dronu sayısına bağlıdır: her devriye dronu aynı anda yalnız bir tehdidi izleyebilir.
 
 **Senaryo başına ölçütler** (her biri $\Omega_s$ üzerinden ortalama):
 - tespit oranı, tespit mesafesi $\mathbb E[d(t^{1})]$, erken uyarı $\mathbb E[W]$
 - takip oranı, tespitten temasa ortalama süre, temas payı (izleme süresinin ne kadarında $d^{c}$ içinde kalındığı)
+- deneme başına takibe ayrılan dron, yerine geçme oranı, ortalama yerine geçme süresi, devriye boşluğu
 - karıştırmayla etkisizleştirme ve sızma oranı
-- yem senaryosunda asıl tehdidin takip oranı, otonom tehdit sızma oranı, devriye kaybı
+- yem senaryosunda asıl tehdidin takip oranı, otonom tehdit sızma oranı
 
-**Koddaki karşılığı:** `agg`, `sensitivity`, `recommendedInterceptors` (`planDefense` içinde).
+**Koddaki karşılığı:** `agg`, `sensitivity`, `recommendedReserves` (`planDefense` içinde).
 
 ---
 
@@ -620,8 +631,8 @@ flowchart LR
   M7 --> M8[M8 Tespit süreci]
   M11[M11 Saldırı senaryoları] --> M8
   M8 --> M9[M9 Takip ataması ve izleme]
-  M9 --> M10[M10 Takip drone sayısı]
-  M9 -.devriye kaybı.-> M5
+  M9 --> M10[M10 Emniyet stoğu sayısı]
+  M9 -.devriye boşluğu.-> M5
 ```
 
 | Model | Tür | Çözüm |
