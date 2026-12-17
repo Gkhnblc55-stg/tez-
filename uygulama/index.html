@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://unpkg.com 'sha256-NKgXhaHjvf0DqUihNh7WD8E1JSVLkhvlXPBkmgwkZbs=' 'sha256-tFSFZGRQpGHL9g7/UZVIumfjrbcDuUpfeO9INgnWaUY='; style-src 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com https://unpkg.com; img-src data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org; connect-src 'none'; worker-src blob:; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src https://unpkg.com 'sha256-NKgXhaHjvf0DqUihNh7WD8E1JSVLkhvlXPBkmgwkZbs=' 'sha256-JwViIlKZAj2ERf3fHp6yh2bGd6g5ITI/t2OlG4TKY7A='; style-src 'unsafe-inline' https://unpkg.com https://fonts.googleapis.com; font-src https://fonts.gstatic.com https://unpkg.com; img-src data: blob: https://server.arcgisonline.com https://tile.openstreetmap.org; connect-src 'none'; worker-src blob:; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="strict-origin-when-cross-origin">
 <title>Nöbetçi Rota Planlayıcı</title>
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -2885,13 +2885,16 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
   // Varsayılan alan: Ataköy Konakları ile Hava Harp Okulu arası, Ayamama kanalı ve sahil (Bakırköy, İstanbul)
   const ATAKOY = [[40.97689, 28.84113], [40.9774, 28.84799], [40.97575, 28.85184], [40.97367, 28.85074], [40.97201, 28.84909],
     [40.96911, 28.84689], [40.96673, 28.8458], [40.96673, 28.83975], [40.97098, 28.84058]];
+  // Tek şarj istasyonu: kalkış noktasının 15 m doğusu (hemen yanı)
+  const besideHome = (ll) => [ll[0], ll[1] + 15 / (111320 * Math.cos(ll[0] * Math.PI / 180))];
+  const HOME0 = [40.9699, 28.8424];
   const newWave = () => ({ scenario: 'random', bearing: null, count: null, delaySec: 0, auto: 'mix' });
   function defaults() {
     const d = [newDrone('kompakt', 'Kartal-1'), newDrone('kompakt', 'Kartal-2'), newDrone('kompakt', 'Kartal-3'), newDrone('kompakt', 'Kartal-4'),
       newDrone('devriye', 'Doğan-1'), newDrone('devriye', 'Doğan-2')];
     return {
       parcels: [{ name: 'Ataköy - Hava Harp Okulu', pts: ATAKOY }],
-      homes: [{ name: 'Ana kapı', ll: [40.9699, 28.8424] }],
+      homes: [{ name: 'Ana kapı', ll: HOME0.slice() }],
       active: 0,
       pois: [[40.9714, 28.8421], [40.9727, 28.8478]],
       obstacles: [{ lat: 40.9692, lon: 28.8432, h: 30 }, { lat: 40.9748, lon: 28.8468, h: 25 }],
@@ -2904,7 +2907,7 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
       defense: Object.assign({}, Engine.DEF_DEFAULTS, { enabled: true, runs: 20 }),
       costs: { elecPrice: 3.2, chargerEff: 85, fuelPrice: 52, batteryPrice: 9500, batteryCycles: 300 },
       attackDraft: { when: 'now', at: '', waves: [newWave()] }, attacks: [], attackNo: 0,
-      stations: [],
+      stations: [besideHome(HOME0)],
       baseLayer: 'sat',
     };
   }
@@ -3678,7 +3681,7 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
       h('h2', { text: 'Uyarılar' }), h('div', { class: 'warns' }, warns),
       h('h2', { text: 'Drone seçimi' }), ...selRows,
       h('h2', { text: 'Arsalar' }), ...parcelRows,
-      R.stations ? [h('h2', { text: 'Sabit şarj ve kalkış istasyonları' }), stationNote(), h('div', { class: 'list' }, stationRows()), h('div', { class: 'add-row' }, restationBtn())] : null,
+      R.stations ? [h('h2', { text: 'Sabit şarj ve kalkış istasyonları' }), stationNote(), h('div', { class: 'list' }, stationRows()), h('div', { class: 'add-row' }, oneStationBtn(), restationBtn())] : null,
       R.defense ? h('p', { class: 'chart-cap', text: `Dış tehdit benzetimi etkin arsa için yapıldı: ${R.parcels[R.activeParcel] ? R.parcels[R.activeParcel].name : ''}. Başka bir arsayı korumak için Arsa listesinden onu seçin.` }) : null,
       defenseSection(),
       sd && sp && R.mode === 'perimeter' && sp.viewSeries ? [h('h2', { text: `Anlık çevre görüşü: ${sp.name}` }), chartBox('cView', 'Kamera görüş alanlarının o an kapladığı çevre oranı (%). Dronelar yayıldıkça artar; batarya değişimlerinde kısa düşüşler olur.')] : null,
@@ -3793,7 +3796,7 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
       h('h2', { text: 'Görevdeki drone sayısı' }), chartBox('cOcc', `24 saat boyunca devriyedeki drone sayısı. Hedef ${R.k}; altına düşen anlar ilk kurulum veya geç devirdir.`),
       h('h2', { text: 'Hazır yedek drone' }), chartBox('cReady', `İstasyonda şarjlı bekleyen drone sayısı. Hedef en az ${R.reserve}.`),
       defenseSection(),
-      h('h2', { text: 'Sabit şarj ve kalkış istasyonları' }), stationNote(), h('div', { class: 'list' }, stations), h('div', { class: 'add-row' }, saveHomes, restationBtn()),
+      h('h2', { text: 'Sabit şarj ve kalkış istasyonları' }), stationNote(), h('div', { class: 'list' }, stations), h('div', { class: 'add-row' }, saveHomes, oneStationBtn(), restationBtn()),
       h('h2', { text: 'Filo yeterliliği' }), fleetBox,
       h('h2', { text: 'Düzen karşılaştırması' }), cfgTable,
       h('p', { class: 'chart-cap', text: `Her istasyon sayısı ${fmt(R.windowSec / 3600)} saat benzetildi. Önce kapsama, sonra yedek, sonra enerji karşılaştırıldı. Tam dolu: tüm devriye yuvalarının aynı anda dolu olduğu süre payı; Boşluk: en uzun boş kalma süresi.` }),
@@ -3884,6 +3887,11 @@ if (typeof self !== 'undefined' && typeof window === 'undefined' && typeof impor
   const restationBtn = () => h('button', { class: 'btn', type: 'button', onclick: () => {
     S.stations = []; save(); log('Plan', 'İstasyon yerleri yeniden hesaplanıyor.', null); changed('mission');
   } }, icon('arrows-clockwise'), 'İstasyon yerlerini yeniden hesapla');
+  const oneStationBtn = () => h('button', { class: 'btn', type: 'button', onclick: () => {
+    const home = (S.homes[0] || {}).ll; if (!home) { toast('Önce bir kalkış noktası ekleyin.'); return; }
+    S.stations = [besideHome(home)]; save();
+    log('Plan', `Tek şarj istasyonu ${S.homes[0].name} kalkış noktasının hemen yanına kondu; 7/24 güvenlik ve çevre devriyesi bu istasyonu kullanır.`, 'ok'); changed('mission');
+  } }, icon('map-pin'), 'Tek istasyon: kalkış noktasının yanı');
   function securityNotes() {
     return h('details', { class: 'method' }, h('summary', { text: 'Güvenlik algoritması' }), h('ul', null,
       h('li', { text: 'Devriye rotası: alan, kamera izi genişliğinde iç içe halkalarla kaplanır ve tek kapalı rota oluşturulur. Hedef sayıda devriye yuvası bu rotada eşit aralıkla döner; her yuvada her an bir drone bulunması hedeflenir.' }),
