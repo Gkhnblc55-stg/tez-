@@ -144,6 +144,7 @@ Dayanılan kaynaklar:
 | `kurulum.ps1` | `1_KUR_VE_CALISTIR.bat` tarafından çalıştırılan kurulum betiği. |
 | `docs/` | README görselleri, yöneylem modelleri ve simülasyon rehberi. |
 | `analizler/devriye-maliyet/` | Çevre devriyesinde drone sayısına göre 30 sn ziyaret hedefi ve günlük maliyet analizi: [NOTLAR.md](analizler/devriye-maliyet/NOTLAR.md), betik ve ham sonuçlar. |
+| `analizler/gunluk-maliyet/` | Tek şarj istasyonlu düzende bir günlük drone uçuş maliyeti (çevre devriyesi ve 7/24 güvenlik, drone başına döküm): [NOTLAR.md](analizler/gunluk-maliyet/NOTLAR.md). |
 
 ## Geliştirme notları
 

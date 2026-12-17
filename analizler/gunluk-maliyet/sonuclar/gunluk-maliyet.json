@@ -1,0 +1,201 @@
+{
+ "perimeter": {
+  "totals": {
+   "areaHa": 80.74594383389352,
+   "perimM": 3726.2532626145967,
+   "makespanSec": 415.3073640812761,
+   "energyWh": 44.44352462023943,
+   "revisitSec": 62.326375578676114,
+   "revisitMaxSec": 154.04712761441317,
+   "cyclesPerDay": 1386.2509924219028,
+   "dailyWh": 8738.599735379566,
+   "dailyElecTL": 32.898257827311305,
+   "dailyFuelL": 0,
+   "dailyFuelTL": 0,
+   "dailyWearTL": 3875.966811874409,
+   "dailyTL": 3908.86506970172,
+   "batCycles": 122.3989519539287,
+   "photos": 344,
+   "usedDrones": 4,
+   "waitSec": 0
+  },
+  "revisitSec": 62.326375578676114,
+  "drones": [
+   {
+    "name": "Kartal-1",
+    "tip": "kompakt",
+    "airH": 21.099263142865247,
+    "km": 1103.602683258396,
+    "kWh": 2.185821841631862,
+    "cycles": 30.616152550226104,
+    "elecTL": 8.22897634496701,
+    "wearTL": 969.5114974238267,
+    "totalTL": 977.7404737687937
+   },
+   {
+    "name": "Kartal-2",
+    "tip": "kompakt",
+    "airH": 21.076026355170747,
+    "km": 1100.8715452638676,
+    "kWh": 2.1873511198506934,
+    "cycles": 30.637572692685893,
+    "elecTL": 8.234733627673199,
+    "wearTL": 970.1898019350533,
+    "totalTL": 978.4245355627265
+   },
+   {
+    "name": "Kartal-3",
+    "tip": "kompakt",
+    "airH": 21.012291910641455,
+    "km": 1095.9370202989019,
+    "kWh": 2.1816875709453893,
+    "cycles": 30.558245057671044,
+    "elecTL": 8.213412031794407,
+    "wearTL": 967.6777601595832,
+    "totalTL": 975.8911721913776
+   },
+   {
+    "name": "Kartal-4",
+    "tip": "kompakt",
+    "airH": 21.026631154807742,
+    "km": 1094.6331950347405,
+    "kWh": 2.183739202951621,
+    "cycles": 30.586981653345656,
+    "elecTL": 8.22113582287669,
+    "wearTL": 968.5877523559458,
+    "totalTL": 976.8088881788225
+   }
+  ],
+  "warnings": [],
+  "sensitivity": {
+   "batarya 300 çevrim (temel)": 3908.86506970172,
+   "batarya 500 çevrim": 2358.4783449519564,
+   "batarya 800 çevrim": 1486.3858122802144,
+   "batarya fiyatı 7.000 TL": 2888.873803418981,
+   "batarya fiyatı 12.000 TL": 4928.85633598446,
+   "elektrik 2 katı": 3941.7633275290314
+  }
+ },
+ "security": {
+  "totals": {
+   "areaHa": 80.74594383389352,
+   "usedDrones": 6,
+   "energyWh": 5845.145752883547,
+   "revisitSec": 328.7171325188092,
+   "dailyWh": 5845.145752883575,
+   "dailyElecTL": 22.00525459909111,
+   "dailyFuelL": 0,
+   "dailyFuelTL": 0,
+   "dailyWearTL": 2290.9648964139083,
+   "dailyTL": 2312.9701510129994,
+   "batCycles": 72.34625988675499
+  },
+  "coverage": 0.9305732484076433,
+  "k": 2,
+  "reserve": 1,
+  "revisitSec": 328.7171325188092,
+  "drones": [
+   {
+    "name": "Kartal-1",
+    "tip": "kompakt",
+    "airH": 10.292332375524468,
+    "km": 424.0702571092985,
+    "kWh": 0.9470434824306049,
+    "cycles": 13.26495470836095,
+    "elecTL": 3.5653401691505127,
+    "wearTL": 420.0568990980968,
+    "totalTL": 423.62223926724727
+   },
+   {
+    "name": "Kartal-2",
+    "tip": "kompakt",
+    "airH": 9.507192273522174,
+    "km": 391.77872303846635,
+    "kWh": 0.8803823361399586,
+    "cycles": 12.331251976905174,
+    "elecTL": 3.3143805595857265,
+    "wearTL": 390.4896459353305,
+    "totalTL": 393.80402649491623
+   },
+   {
+    "name": "Kartal-3",
+    "tip": "kompakt",
+    "airH": 5.937973448267032,
+    "km": 245.16081474778312,
+    "kWh": 0.5497867793117883,
+    "cycles": 7.700698924730629,
+    "elecTL": 2.0697855221149677,
+    "wearTL": 243.85546594980326,
+    "totalTL": 245.92525147191822
+   },
+   {
+    "name": "Kartal-4",
+    "tip": "kompakt",
+    "airH": 4.4049059092759615,
+    "km": 180.2455002509603,
+    "kWh": 0.4078074428903654,
+    "cycles": 5.7120368388888405,
+    "elecTL": 1.5352750791166698,
+    "wearTL": 180.8811665648133,
+    "totalTL": 182.41644164392997
+   },
+   {
+    "name": "Doğan-1",
+    "tip": "devriye",
+    "airH": 9.62445154131059,
+    "km": 396.5594031972712,
+    "kWh": 1.6455838718442455,
+    "cycles": 17.927156289428424,
+    "elecTL": 6.19513928223716,
+    "wearTL": 567.6932824985668,
+    "totalTL": 573.8884217808039
+   },
+   {
+    "name": "Doğan-2",
+    "tip": "devriye",
+    "airH": 8.247898151313736,
+    "km": 338.2504992731207,
+    "kWh": 1.414541840266612,
+    "cycles": 15.410161148440965,
+    "elecTL": 5.3253339868860685,
+    "wearTL": 487.98843636729725,
+    "totalTL": 493.3137703541833
+   }
+  ],
+  "warnings": [
+   "crit: Güvenlik kapsaması %93.1. Drone, yedek batarya veya şarj yuvası ekleyin.",
+   "warn: Hazır yedek drone hedefi zamanın yalnızca %64'inde sağlanıyor."
+  ],
+  "sensitivity": {
+   "batarya 300 çevrim (temel)": 2312.9701510129994,
+   "batarya 500 çevrim": 1396.584192447436,
+   "batarya 800 çevrim": 881.1170907543067,
+   "batarya fiyatı 7.000 TL": 1710.0846519567076,
+   "batarya fiyatı 12.000 TL": 2915.855650069291,
+   "elektrik 2 katı": 2334.9754056120905
+  }
+ },
+ "assumptions": {
+  "station": [
+   40.9699,
+   28.842578459623482
+  ],
+  "costs": {
+   "elecPrice": 3.2,
+   "chargerEff": 85,
+   "fuelPrice": 52,
+   "batteryPrice": 9500,
+   "batteryCycles": 300
+  },
+  "env": {
+   "windSpeed": 5,
+   "windFrom": 30,
+   "alpha": 0.14,
+   "tempC": 17,
+   "elevMSL": 10,
+   "terrainVar": 3
+  },
+  "wearPerCycle": 31.666666666666668,
+  "tlPerKWh": 3.764705882352941
+ }
+}
