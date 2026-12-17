@@ -32,6 +32,18 @@ test('Kompakt quad askı gücü 70-130 W aralığında', () => {
   assert.ok(p > 70 && p < 130, 'P_hover=' + p);
 });
 
+test('DJI Matrice 4T hazır tipi: araştırma değerleri ve 42 dk askı, ~49 dk uçuş', () => {
+  const m = Engine.PRESETS.find(p => p.id === 'matrice4t');
+  assert.ok(m, 'matrice4t hazır tipi yok');
+  const d = m.spec;
+  assert.equal(d.vMax, 21); assert.equal(d.capacityWh, 99); assert.equal(d.imgW, 8064); assert.equal(d.hfov, 82);
+  const wh = d.capacityWh * d.health / 100;
+  const hoverMin = wh / Engine.hoverPower(d, 1.225) * 60;
+  const bestMin = wh / Engine.characteristicSpeeds(d, 1.225).pMin * 60;
+  assert.ok(hoverMin > 39 && hoverMin < 46, 'askı=' + hoverMin.toFixed(1));
+  assert.ok(bestMin > hoverMin && bestMin < 60, 'en uzun uçuş=' + bestMin.toFixed(1));
+});
+
 test('Çok rotorlu güç eğrisi kova şeklinde: en düşük güç 0 ile vMax arasında', () => {
   const s = Engine.characteristicSpeeds(quad, 1.225);
   assert.ok(s.vEndurance > 2 && s.vEndurance < quad.vMax - 2, 'vEnd=' + s.vEndurance);
